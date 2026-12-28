@@ -8,12 +8,12 @@ const FlightUI = (() => {
 
   const near = (h, tol) => abs(((F.hdg - h + 540) % 360) - 180) < tol;
   // {words} in the lessons follow the airplane being flown
-  const words = (p = Plane.now) => { const { v, flaps, id } = p, at3 = id == 'at3'; return { ...v, lo: v.approach - 2, hi: v.approach + 3, f1: flaps[1] + '°', f2: flaps[2] + '°', f3: flaps[3] + '°', taxi: at3 ? '2,400' : '1,200', base: at3 ? '3,600' : '1,600', stick: at3 ? 'stick' : 'yoke' }; };
+  const words = (p = Plane.now) => { const { v, flaps, id } = p, [taxi, base, down, slow, lift] = { c152: ['1,200', '1,600', 85, 70], at3: ['2,400', '3,600', 85, 70], an2: ['1,000', '1,500', 90, 75, `Hold the up arrow a little until the tail lifts, then let go. At ${v.rotate} kt, hold the down arrow gently to fly off.`] }[id]; return { ...v, lo: v.approach - 2, hi: v.approach + 3, f1: flaps[1] + '°', f2: flaps[2] + '°', f3: flaps[3] + '°', taxi, base, down, slow, adf: id == 'an2' ? 'big right-hand' : 'lower right', lift: lift || `At ${v.rotate} kt, hold the down arrow gently to lift the nose.` }; };
   const fill = (t, p) => { const w = words(p); return t.replace(/\{(\w+)\}/g, (m, k) => w[k]); };
   const todo = () => CHECKLIST[Plane.now.id].find(c => !c[2]());
   const climbOut = [
     ['Hold W for full power. The brakes let go as the engine speeds up. Steer with A and D, or press X to steer with the mouse.', () => S.throttle > .9],
-    ['Keep to the centre line with A and D. At {rotate} kt, hold the down arrow gently to lift the nose.', () => F.airborneT > 1.5],
+    ['Keep to the centre line with A and D. {lift}', () => F.airborneT > 1.5],
     ['You are flying. Ease the nose down a little and climb at about {climb} kt. Trim with T and G so it holds by itself.', () => F.aglFt > 500]];
   const landIn = [
     ['Aim for the numbers. Hold {lo} to {hi} kt with the nose, and use power to fix height: two red and two white lights left of the runway means you are on the right path.', () => F.aglFt < 200 && abs(F.pos.z + 120) < 200],
@@ -22,16 +22,16 @@ const FlightUI = (() => {
     ['Down. Keep straight with A and D, and hold B to brake.', () => F.gs < 3]];
   const FLIGHTS = {
     ramp: { t: 'Start from the ramp', d: 'Start the engine yourself and taxi out.', at: 'ramp', steps: [
-      ['', () => S.running], ['Engine running. Push the choke back in: it costs power.', () => S.choke < .05], ['Click the parking brake to release it.', () => !S.pbrk],
+      ['', () => S.running], ['Engine running. Push the choke back in: it costs power.', () => !(S.choke > .05)], ['Click the parking brake to release it.', () => !S.pbrk],
       ['Add a little power, about {taxi} rpm, and follow the yellow line straight ahead. Steer with A and D; hold B to brake.', () => F.pos.z < -85],
       ['Turn right onto the runway until the heading reads 130. There is plenty of length left.', () => F.surface == 'runway' && near(130, 12)], ...climbOut, ['That is a take-off. Explore, or come back and land on 13.', () => false]] },
     takeoff: { t: 'Take off from runway 13', d: 'Engine running, lined up and ready.', at: 'runway', steps: [...climbOut, ['That is a take-off. Fly where you like, or press R to try it again.', () => false]] },
     circuit: { t: 'Fly a circuit', d: 'Take off, once around the field to the left, and land.', at: 'runway', steps: [...climbOut,
-      ['Turn left to heading 040, still climbing.', () => near(40, 25)], ['Turn left again to 310 and level off at 1,000 ft. Ease the power back to hold about 85 kt.', () => near(310, 25) && F.altFt > 700],
+      ['Turn left to heading 040, still climbing.', () => near(40, 25)], ['Turn left again to 310 and level off at 1,000 ft. Ease the power back to hold about {down} kt.', () => near(310, 25) && F.altFt > 700],
       ['This is downwind: the runway should slide past on your left. Keep going until it is well behind your left shoulder.', () => F.pos.x < -1900],
-      ['Power back to about {base} rpm, flaps {f1}, slow to 70 kt. Turn left to 220 and start down.', () => near(220, 30)], ['Turn left to 130 to line up with the runway. Flaps {f2}.', () => near(130, 20)], ...landIn] },
+      ['Power back to about {base} rpm, flaps {f1}, slow to {slow} kt. Turn left to 220 and start down.', () => near(220, 30)], ['Turn left to 130 to line up with the runway. Flaps {f2}.', () => near(130, 20)], ...landIn] },
     landing: { t: 'Land on runway 13', d: 'Two miles out, lined up, flaps at {f2}.', at: 'final', steps: landIn },
-    sight: { t: 'Go sightseeing', d: 'In the air at 3,000 ft, with nowhere to be.', at: 'air', steps: [['Look around: press X to steer with the mouse, C changes the camera, drag to look. Brackenhill, the second airfield, is ahead on your left. The needle on the lower right dial points to it, and M shows a map.', () => false]] },
+    sight: { t: 'Go sightseeing', d: 'In the air at 3,000 ft, with nowhere to be.', at: 'air', steps: [['Look around: press X to steer with the mouse, C changes the camera, drag to look. Brackenhill, the second airfield, is ahead on your left. The needle on the {adf} dial points to it, and M shows a map.', () => false]] },
   };
   const CAMS = ['cockpit', 'chase', 'tower', 'free']; let camNo = 0;
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -74,7 +74,7 @@ const FlightUI = (() => {
     const field = (type, name, title, l) => `<fieldset class="${name}s"><legend>${title}</legend>${l.map(([v, t, on]) => `<label><input type="${type}" name="${type == 'radio' ? name : v}" value="${v}"${on ? ' checked' : ''}>${t}</label>`).join('')}</fieldset>`;
     ui.home = !fly;
     open(`<h2 id="fdT" tabindex="-1">${fly ? 'Paused' : 'Flight simulator'}</h2>${fly ? acts([['close', 'Keep flying'], ['again', 'Restart'], ['explore', 'Leave flight']]) + '<br>' : ''}
-      ${field('radio', 'plane', 'Airplane', Object.values(PLANES).map(p => [p.id, p.name, p.id == pick]))}${field('radio', 'time', 'Time', [['day', 'Day', !night], ['night', 'Night', night]])}${field('radio', 'wind', 'Wind', Object.keys(WIND).map(w => [w, w == 'calm' ? 'Calm wind' : up(w), w == wind]))}
+      ${field('radio', 'plane', 'Airplane', Object.values(PLANES).map(p => [p.id, p.name.replace(' ', '<br>').replace('-', '&#8209;'), p.id == pick]))}${field('radio', 'time', 'Time', [['day', 'Day', !night], ['night', 'Night', night]])}${field('radio', 'wind', 'Wind', Object.keys(WIND).map(w => [w, w == 'calm' ? 'Calm wind' : up(w), w == wind]))}
       <div class="list">${Object.entries(FLIGHTS).map(([k, v]) => `<button class="go" data-f="${k}"><b>${v.t}</b><span>${fill(v.d, PLANES[pick])}</span></button>`).join('')}${fly ? '' : '<button class="go" data-a="close"><b>Look around</b><span>Explore the parked airplane.</span></button>'}</div>
       ${field('checkbox', 'opt', 'Show and hear', [['sound', 'Sound', soundOn], ['tips', 'Flying tips', opt.tips], ['map', 'Map', opt.map], ['info', 'Descriptions', opt.info], ['yokes', up(ship.yokeName), yokes.visible], ...touch ? [] : [['mouse', 'Mouse steering', opt.mouse]]])}
       <div class="acts"><button data-a="help">Keys and controls</button></div>`, true);
@@ -150,6 +150,10 @@ const FlightUI = (() => {
       if (!y && F.onGround) goal.rudder = clamp(aim.bank / 45 - F.turnRate * .09, -1, 1);
       for (const [k, key, v] of [['roll', r, aim.bank / 45], ['pitch', p, aim.nose / 13]]) aim.stick[k] += ((key ? S[k] : v) - aim.stick[k]) * (1 - Math.exp(-dt * 14));   // the stick you see goes with the pointer; the surfaces show the small corrections that hold the angle
       direct = true; if (!br && F.onGround && S.throttle < .02 && F.gs < 45) br = .6;               // power all the way down also brakes
+    }
+    if (F.onGround && Plane.now.aero.NOSE[2] > 0) {                                                // a tail wheel: these keep the propeller off the ground
+      if (!p && drag?.id != 'roll' && S.running && S.throttle < .5 && F.ias < Plane.now.v.rotate - 5) goal.pitch = .8;   // slow, the stick comes back to hold the tail down
+      if (goal.pitch < 0) goal.pitch *= clamp(F.pitch / 5); if (F.gs > 3) br = min(br, .35);
     }
     // a stick moved by the mouse stays where it was put until a key takes over or it is centred
     if (r) byHand = false; else if (drag?.id == 'roll' || abs(S.roll - axis.roll) > .02) byHand = true; else if (abs(S.roll) < .03) byHand = false; if (steer) byHand = false;

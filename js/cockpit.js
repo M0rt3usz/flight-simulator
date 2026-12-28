@@ -181,7 +181,7 @@ const dialTurn = (id, x, y, RG) => { // turn coordinator
   // the airplane from behind: wing, round body, tailplane and fin. It pivots on the dial centre so the wing tips meet the marks
   const pl = group(mesh(new THREE.ShapeGeometry(poly([[-.029, -.0007], [-.029, .0007], [-.004, .0015], [.004, .0015], [.029, .0007], [.029, -.0007], [.004, -.0013], [-.004, -.0013]])), needleMat), mesh(new THREE.CircleGeometry(.0042, 24), needleMat, 0, 0, .0002), mesh(new THREE.ShapeGeometry(poly([[-.0008, .003], [-.0005, .0105], [.0005, .0105], [.0008, .003]])), needleMat, 0, 0, .0002), mesh(new THREE.ShapeGeometry(poly([[-.0095, .0052], [-.0095, .0062], [.0095, .0062], [.0095, .0052]])), needleMat, 0, 0, .0002)); pl.position.set(0, 0, .003); g.add(pl);
   const slip = mesh(ball(.0034), M.black, 0, 0, .0025); slip.userData.dyn = true; g.add(slip);
-  const flag = mesh(new THREE.PlaneGeometry(.011, .006), std(0xd9201a, .6), .013, .0165, .0022); g.add(flag);
+  const flag = mesh(new THREE.PlaneGeometry(.011, .006), std(0xd9201a, .6), .013, .0165, .0022); flag.userData.dyn = true; g.add(flag);
   let spin = 0, at = 0;
   live.push(dt => {
     const on = bus('cbTurn'), ease = tau => 1 - Math.exp(-dt / tau); flag.visible = !on;
@@ -214,12 +214,12 @@ const dialVsi = (id, x, y, RG) => { // vertical speed
 dialVsi('gVsi', C3, R2, RG);
 const compassRose = (c, rin) => { for (let a = 0; a < 360; a += 5) line(c, a, a % 10 ? .88 : .82, .97, a % 10 ? 3 : 6); for (let a = 0; a < 360; a += 30) { c.save(); c.rotate(a * RD); text(c, a / 10 || '0', 0, -rin * px, 46); c.restore(); } };
 const C4 = -.056;
-{ // VOR
-  const g = gauge('gVor', 'VOR indicator', 'Tune NAV 1 to 108.00 and power the radio: the needle centres on 360° FROM, a standard VOR self-test. On a real station, full scale is 10° off course: fly toward the needle.', C4, R1, RG, c => dark(c));
+const dialVor = (id, name, x, y, RG) => {
+  const g = gauge(id, name, 'Tune NAV 1 to 108.00 and power the radio: the needle centres on 360° FROM, a standard VOR self-test. On a real station, full scale is 10° off course: fly toward the needle.', x, y, RG, c => dark(c));
   const card = g.card(c => { dark(c); compassRose(c, .70); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(0, 0, 135, 0, 7); c.fill(); }, .97, .0018);
   g.card(c => { dark(c, '#1a1b1d'); for (let i = -5; i <= 5; i++) { c.fillStyle = INK; c.beginPath(); c.arc(i * 40, 0, i ? 7 : 22, 0, 7); i ? c.fill() : (c.strokeStyle = INK, c.lineWidth = 6, c.stroke()); } }, .54, .0024);
   g.add(mesh(new THREE.ShapeGeometry(poly([[-.002, 0], [.002, 0], [0, -.0045]])).translate(0, RG * .99, 0), orangeMat, 0, 0, .0032));
-  const cdi = mesh(new THREE.PlaneGeometry(.0009, .032), needleMat, 0, 0, .0034); g.add(cdi);
+  const cdi = mesh(new THREE.PlaneGeometry(.0009, RG * .85), needleMat, 0, 0, .0034); g.add(cdi);
   const flagT = canvas(128, 48, c => { const f = g.flag || 'OFF'; c.fillStyle = f == 'OFF' ? '#d9201a' : '#f0efe6'; c.fillRect(0, 0, 128, 48); text(c, f, 64, 26, 38, f == 'OFF' ? '#fff' : '#111'); });
   g.add(mesh(new THREE.PlaneGeometry(.0105, .004), faceMat(flagT), .0095, -.0105, .003));
   gKnob('obs1', g, -RG * .80, -RG * .80, .0055); let pos = 0;
@@ -228,18 +228,20 @@ const C4 = -.056;
     const mhz = S.nmhz1 + S.nkhz1 / 100, st = typeof World != 'undefined' && abs(mhz - World.vor.mhz) < .01 && World.vor, on = bus('cbR1') && S.vol1 > .05 && (mhz == 108 || st);
     const e = live.turn(st ? live.brg(st, live.F.pos) : 0, S.obs1), from = abs(e) < 90, d = from ? e : sign(e) * (180 - abs(e));
     const f = on ? (abs(abs(e) - 90) < 8 ? 'OFF' : from ? 'FROM' : 'TO') : 'OFF'; if (f != g.flag) { g.flag = f; flagT.redraw(); }
-    pos += ((on ? clamp(d / 10, -1, 1) : 0) - pos) * min(1, dt * 5); cdi.position.x = pos * .0155;
+    pos += ((on ? clamp(d / 10, -1, 1) : 0) - pos) * min(1, dt * 5); cdi.position.x = pos * RG * .413;
   });
-}
-{ // ADF
-  const g = gauge('gAdf', 'ADF bearing indicator', 'Points at the tuned beacon, measured from the nose. With no station tuned it parks at 090; TEST swings it.', C4, R2, RG, c => dark(c));
+};
+dialVor('gVor', 'VOR indicator', C4, R1, RG);
+const dialAdf = (id, x, y, RG) => {
+  const g = gauge(id, 'ADF bearing indicator', 'Points at the tuned beacon, measured from the nose. With no station tuned it parks at 090; TEST swings it.', x, y, RG, c => dark(c));
   const card = g.card(c => { dark(c); compassRose(c, .68); }, .97, .0018);
   const n = g.needle(.80, .04, orangeMat, .0032, .9, .2); g.hub(); let a = 90;
-  gKnob('adfCard', g, -RG * .80, -RG * .80, .0055); live.push(dt => { card.rotation.z = S.adfCard * RD; if (bus('cbR3') && S.adfOn == 3) a += dt * 60; else {
+  if (has(CTL.adfCard)) gKnob('adfCard', g, -RG * .80, -RG * .80, .0055); live.push(dt => { card.rotation.z = S.adfCard * RD; if (bus('cbR3') && S.adfOn == 3) a += dt * 60; else {
     const st = typeof World != 'undefined' && bus('cbR3') && S.adfOn == 2 && S.adf100 * 100 + S.adf10 * 10 + S.adf1 == World.ndb.khz && World.ndb;
     a += live.turn(a, st ? live.brg(live.F.pos, st) - live.F.hdg : 90) * min(1, dt * (st ? 2 : 1));
   } n(a); });
-}
+};
+dialAdf('gAdf', C4, R2, RG);
 // small gauges, left column
 const quad = (id, name, info, y, title, unit, marks, arcs, val, x = -.425, r = .0225) => {
   const g = gauge(id, name, info, x, y, r, c => {
@@ -336,7 +338,7 @@ P.add(mesh(rbox(RW, .05, .006, .002), std(0x1d1f21, .7), RX, 1.248, .002)); txt(
   P.add(mesh(rbox(.166, .096, .004, .002, .008), M.black, .366, 1.345, .0));
   const d = at(group(mesh(rbox(.158, .088, .008, .003, .008), std(0x34373a, .7), 0, .044, 0), mesh(rbox(.028, .012, .006, .002), M.chrome, 0, .074, .006)), .366, 1.301, .005); P.add(d);
   const t = label('MAP COMPARTMENT', .006); t.position.set(0, .05, .0045); d.add(t);
-  const book = mesh(rbox(.12, .07, .05, .003), std(0x24407c, .6), .366, 1.341, -.03); P.add(book); const bt = label("PILOT'S OPERATING\nHANDBOOK\nCESSNA 152", .009); bt.position.set(.366, 1.341, -.0045); P.add(bt); book.visible = bt.visible = false;
+  const book = mesh(rbox(.12, .07, .05, .003), std(0x24407c, .6), .366, 1.341, -.03); P.add(book); const bt = label("PILOT'S OPERATING\nHANDBOOK\nCESSNA 152", .009); bt.position.set(.366, 1.341, -.0045); P.add(bt); book.userData.dyn = bt.userData.dyn = true; book.visible = bt.visible = false;
   bind('glove', d, v => { d.rotation.x = 1.75 * v; book.visible = bt.visible = v > .05; });
   const plate = label(REG, .026, { bg: '#121314', font: '700 46px "Arial Narrow",Arial' }); plate.position.set(.345, 1.452, .0035); P.add(plate);
   const e = at(group(), .432, 1.450, 0); P.add(e); e.add(mesh(rbox(.03, .044, .004, .002), M.redPlastic, 0, 0, .002)); rocker('elt', e, 0, 0, M.black, .009, .02, .004); txt('ELT', .432, 1.478, .006, .0045);

@@ -70,8 +70,8 @@ const World = (() => {
   // Close-up surface detail without big pictures: GLSL that changes the colour and may set hgt (metres), which bends the light like a real bump.
   // lp = point on the part, wp = the same with an instance's own place and size, wn = its normal, far = metres from the eye. nz: r fine grain, g broad patches, b small patches, all averaging .5
   const nz = (() => {
-    const W = 512, r = seeded(3), grid = n => Float32Array.from({ length: n * n }, r), im = document.createElement('canvas'); im.width = im.height = W; const c = im.getContext('2d'), d = c.createImageData(W, W), oct = [4, 8, 16, 32, 64, 128].map(n => [n, grid(n)]);
-    const val = ([n, g], x, y) => { const u = x / W * n, v = y / W * n, i = u | 0, j = v | 0, a = u - i, b = v - j, q = (p, s) => { const t = g[((j + s) % n) * n + (i + p) % n] * 6.2832; return cos(t) * (a - p) + sin(t) * (b - s); }, e = smooth(0, 1, a); return .5 + lerp(lerp(q(0, 0), q(1, 0), e), lerp(q(0, 1), q(1, 1), e), smooth(0, 1, b)); };   // gradient noise: its grid does not show, that of plain value noise does
+    const W = 512, r = seeded(3), grid = n => { const a = Float32Array.from({ length: n * n }, r); return [a.map(t => cos(t * 6.2832)), a.map(t => sin(t * 6.2832))]; }, im = document.createElement('canvas'); im.width = im.height = W; const c = im.getContext('2d'), d = c.createImageData(W, W), oct = [4, 8, 16, 32, 64, 128].map(n => [n, ...grid(n)]);
+    const val = ([n, gx, gy], x, y) => { const u = x / W * n, v = y / W * n, i = u | 0, j = v | 0, a = u - i, b = v - j, i1 = (i + 1) % n, j0 = j * n, j1 = (j + 1) % n * n, e = a * a * (3 - 2 * a), f = b * b * (3 - 2 * b), k = j0 + i, l = j0 + i1, m = j1 + i, o = j1 + i1, s = gx[k] * a + gy[k] * b, t = gx[m] * a + gy[m] * (b - 1); return .5 + (s + (gx[l] * (a - 1) + gy[l] * b - s) * e) * (1 - f) + (t + (gx[o] * (a - 1) + gy[o] * (b - 1) - t) * e) * f; };   // gradient noise: its grid does not show, that of plain value noise does
     const sum = (from, x, y) => { let s = 0, a = .5; for (let k = from; k < 6; k++) { s += a * (val(oct[k], x, y) - .5); a *= .6; } return clamp(.5 + s * 1.25) * 255; };
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; d.data[o] = 128 + (r() + r() - 1) * 120; d.data[o + 1] = sum(0, x, y); d.data[o + 2] = sum(2, x, y); d.data[o + 3] = 255; }
     c.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(im); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
@@ -199,7 +199,7 @@ const World = (() => {
   // ---- houses and trees
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UPV = V(0, 1, 0), tint = new THREE.Color(), detailObjs = [], lampPts = [];
   const join = gs => { const P = [], NN = []; for (const G of gs) { const q = G.index ? G.toNonIndexed() : G; P.push(...q.attributes.position.array); NN.push(...q.attributes.normal.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); return o; };
-  const scatter = (G, mat, list) => { const o = new THREE.InstancedMesh(G, mat, list.length); list.forEach(([x, y, z, sx, sy, sz, ry, col], i) => { m4.compose(V(x, y, z), q4.setFromAxisAngle(UPV, ry), V(sx, sy, sz)); o.setMatrixAt(i, m4); if (col) o.setColorAt(i, tint.set(col)); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); return put(o); };
+  const scatter = (G, mat, list, cx = 0, cz = 0) => { const o = new THREE.InstancedMesh(G, mat, list.length); list.forEach(([x, y, z, sx, sy, sz, ry, col], i) => { m4.compose(V(x - cx, y, z - cz), q4.setFromAxisAngle(UPV, ry), V(sx, sy, sz)); o.setMatrixAt(i, m4); if (col) o.setColorAt(i, tint.set(col)); }); o.castShadow = o.receiveShadow = true; o.position.set(cx, 0, cz); o.computeBoundingSphere(); return put(o); };   // a middle of its own, so three draws near groups first and what stands behind them costs little
   {
     const house = block([[gable(8, 4.6, 11, 3), 0, 0, 0, 0xffffff]]), top = block([[roof(8, 4.6, 11, 3), 0, 0, 0, 0xffffff], [box(.9, 2.2, .9), 2, 5.6, 3, 0xffffff]]), r = seeded(21);
     for (const t of towns) {
@@ -215,8 +215,8 @@ const World = (() => {
       diffuseColor.rgb*=mix(1.15,.42+1.35*v,.35+.65*t)*mix(.74,1.18,smoothstep(.2,1.7,lp.y));diffuseColor.rgb*=mix(vec3(1.),vec3(1.18,1.05,.72),smoothstep(.45,.65,a.g)*.6);hgt=v*1.1*t;}`);
     // the trees around the airfield are seen from close by, so they get a trunk and a crown of many clumps
     const clump = [[0, 1.12, 0, .62], ...Array.from({ length: innerWidth < 800 ? 5 : 9 }, (_, i) => { const a = i * 2.4, y = .72 + (i % 3) * .34; return [cos(a) * (.52 - abs(y - 1) * .3), y, sin(a) * (.52 - abs(y - 1) * .3), .36 + (i * 7 % 5) * .035]; })];
-    const oak = join([...clump.map(([x, y, z, q]) => new THREE.IcosahedronGeometry(q, 2).translate(x, y, z)), new THREE.CylinderGeometry(.04, .075, .75, 7, 1, true).translate(0, .33, 0)]); scatter(oak, leaf, close);
-    for (const [k, c] of chunk) { const [cx, cz] = k.split('_').map(n => n * 2000 - HALF + 1000); [round, cone].forEach((G, i) => { if (c[i].length) detailObjs.push({ o: scatter(G, leaf, c[i]), x: cx, z: cz, d: 6200 }); }); }
+    const oak = join([...clump.map(([x, y, z, q]) => new THREE.IcosahedronGeometry(q, 2).translate(x, y, z)), new THREE.CylinderGeometry(.04, .075, .75, 7, 1, true).translate(0, .33, 0)]); for (let i = 0; i < 10; i++) { const l = close.filter(([x, , z]) => Math.floor((Math.atan2(z, x) / PI + 1) * 4.9999) == i); if (l.length) scatter(oak, leaf, l, l[0][0], l[0][2]); }   // by direction, so those behind the eye are skipped
+    for (const [k, c] of chunk) { const [cx, cz] = k.split('_').map(n => n * 2000 - HALF + 1000); [round, cone].forEach((G, i) => { if (c[i].length) detailObjs.push({ o: scatter(G, leaf, c[i], cx, cz), x: cx, z: cz, d: 6200 }); }); }
   }
 
   // ---- wind turbines, windsock

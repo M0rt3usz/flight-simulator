@@ -1,4 +1,4 @@
-// Flies both airplanes with a simple autopilot and compares them with handbook-like numbers. Run: node test/flight.test.js
+// Flies the airplanes with a simple autopilot and compares them with handbook-like numbers. Run: node test/flight.test.js
 const { S, setPlane, step } = require('../js/systems.js'), { Plane } = require('../js/planes.js'), { F, stepFlight, resetFlight } = require('../js/flight.js');
 const H = 1 / 60, flat = { height: () => 0, surface: () => 'runway' }, bad = [];
 const check = (what, v, lo, hi) => { const ok = v >= lo && v <= hi; console.log((ok ? 'ok   ' : 'FAIL ') + Plane.now.id + ' ' + what + ': ' + (+v).toFixed(2) + `  (${lo} to ${hi})`); if (!ok) bad.push(Plane.now.id + ' ' + what); };
@@ -86,4 +86,36 @@ for (const [what, ias, fl, vs] of [['climb', n.v.climb, 0, 600], ['approach', n.
 { setPlane('at3'); resetFlight('runway'); Object.assign(S, { batt: 1, running: true, ign: 3, pbrk: 0, chocks: 0, choke: 1, oilT: 15, throttle: 1, rpm: 1500 }); let r = 0; run(40, () => { S.ias = F.ias; step(H); S.rudder = cl((130 - F.hdg) * .12, -1, 1); S.roll = cl(-F.bank * .03, -1, 1); S.pitch = F.ias > 48 ? .35 : 0; r = F.pos.x + 480; return F.aglFt < 5; }); check('ground run with the choke out, m', r, 200, 400); }
 suite('c152', { run: [170, 330], climb: [640, 800], top: [102, 113], vs: [37, 44], vs0: [31, 39], roll: [38, 65] });
 suite('at3', { run: [110, 230], climb: [730, 950], top: [112, 121], vs: [44, 53], vs0: [39, 46], roll: [48, 100] });   // published: 160 m, 730 to 906 fpm, 116 to 119 kt, 45 kt
+// The An-2 has a tail wheel and a governed propeller, so it is flown through its own levers: throttle in, boost and thrust out
+{
+  setPlane('an2'); const v = Plane.now.v, tick = () => { S.ias = F.ias; step(H); stepFlight(H, flat); }, fly = (s, fn) => { let t = 0; for (; t < s && !F.crashed; t += H) { if (fn?.(t) === false) break; tick(); } return t; };
+  const on = o => { setPlane('an2'); I = 0; Object.assign(S, { batt: 1, alt: 1, ign: 3, mixture: 1, running: true, oilT: 70, rpm: 600, pbrk: 0, chocks: 0 }, o); };
+  const up = (ias, o = {}, alt = 600, vs = 0) => { on(); const r = resetFlight({ pos: { x: 0, y: alt, z: 0 }, hdg: 40, ias, vs, flaps: o.flaps || 0 }); Object.assign(S, r, o); return r; };
+  const keep = h => { level(); holdPitch(cl((h - F.altFt) * .06 - F.vs * .006, -10, 10)); };
+  setPlane('an2'); resetFlight('ramp'); const y0 = F.pos.y; run(30); check('parked creep, cm', 100 * Math.hypot(F.pos.x, F.pos.y - y0, F.pos.z), 0, 3); check('sits tail down', F.pitch, 11, 13.5);
+  const takeoff = (w = 0) => { on({ flaps: 1, flapPos: 15, throttle: 1 }); F.wind = { x: 0, y: 0, z: w }; resetFlight('runway'); let roll = 0, off = 0; fly(60, () => { const z = F.pos.z + 120; if (F.onGround) { off = Math.max(off, Math.abs(z)); S.rudder = cl((130 - F.hdg - z * .8 - F.vel.z * 1.5) * .1 - F.turnRate * .05, -1, 1); S.roll = cl(-w * .1 - F.bank * .03, -1, 1); S.pitch = F.ias < 25 ? .1 : F.ias < v.rotate - 7 ? -.25 : .7; } else { level(); holdPitch(6); } if (F.aglFt > 4 && !roll) roll = F.pos.x + 480; return F.aglFt < 60; }); return { roll, off }; };
+  { const t = takeoff(); check('ground run, m', t.roll, 110, 220); check('off the centre line, m', t.off, 0, 5); check('take-off survives', F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed);
+    on({ throttle: 1 }); resetFlight('runway'); let low = 99; fly(15, () => { S.rudder = cl((130 - F.hdg) * .1 - F.turnRate * .05, -1, 1); S.pitch = -.6; low = F.pitch; return F.pitch > 3; }); check('stick forward lifts the tail', low, -2, 3.1); check('tail up, still on the ground', F.onGround ? 1 : 0, 1, 1); }   // published: 150 to 180 m
+  up(v.climb, { throttle: 1 }, 30); fly(25, () => { level(); holdIas(v.climb); }); let a = F.altFt; fly(20, () => { level(); holdIas(v.climb); }); check('climb, fpm', (F.altFt - a) * 3, 800, 1250);   // published 3.5 m/s at 5,500 kg on climb power; this one weighs 4.3 t and has full take-off power
+  up(120, { throttle: 1 }, 20); a = F.altFt; fly(120, () => keep(a)); check('top speed', F.ias, 126, 142);
+  up(100, { throttle: .45, propRpm: .43 }, 600); a = F.altFt; fly(120, () => keep(a)); check('cruise at 1,800 rpm, kt', F.ias, 92, 112); check('cruise boost, mm', S.boost, 620, 800); { const f = S.fuelL + S.fuelR; fly(36, () => keep(a)); check('cruise litres an hour', (f - S.fuelL - S.fuelR) * 378.5, 130, 200); }
+  for (const [fl, lo, hi] of [[0, 38, 50], [3, 30, 42]]) { up(62, { throttle: 0, flaps: fl, flapPos: Plane.now.flaps[fl] }, 900); let m = 99, drop = 0; fly(60, t => { level(); I = 0; S.pitch = cl(t * .04, 0, 1); m = Math.min(m, F.ias); if (F.stall > .95) drop = 1; return !drop; }); check('slowest speed, flaps ' + fl, m, lo, hi); S.pitch = -.25; fly(8, level); S.pitch = 0; fly(10, level); check('recovers, flaps ' + fl, F.stall, 0, .3); }
+  up(v.glide, { throttle: 0 }, 900); fly(15, () => { level(); holdIas(v.glide); }); { const y = F.pos.y, z = F.pos.z; fly(30, () => { level(); holdIas(v.glide); }); check('glide ratio', (z - F.pos.z) / (y - F.pos.y), 6, 10); }
+  { resetFlight('air'); const r = up(95, {}, 900); let lo = 999, hi = 0; fly(60, () => { lo = Math.min(lo, F.ias); hi = Math.max(hi, F.ias); }); check('hands off, slowest', lo, 78, 97); check('hands off, fastest', hi, 93, 114); check('hands off, bank', Math.abs(F.bank), 0, 25); check('trim', r.trim, -.9, .9); }
+  { up(95, {}); let p = 0; S.roll = 1; fly(1.5, () => { p = Math.max(p, -F.omega.z * 57.3); }); check('roll rate, deg/s', p, 14, 35); up(95, {}); S.rudder = 1; const h = F.hdg; fly(2); check('right rudder yaws right', ((F.hdg - h + 540) % 360) - 180, 3, 40); }
+  for (const [what, ias, fl, vs] of [['climb', v.climb, 0, 600], ['approach', v.approach, 2, -330], ['full flaps', v.approach - 4, 3, -400], ['fast cruise', 120, 0, 0]]) check('trim for ' + what, resetFlight({ pos: { x: 0, y: 500, z: 0 }, hdg: 40, ias, vs, flaps: fl }).trim, -.9, .9);
+  for (const w of [0, 5.1, -5.1]) {
+    if (w) { const t = takeoff(w); check('crosswind take-off, off the line, m', t.off, 0, 9); check('crosswind take-off survives', F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed); }
+    on(); F.wind = { x: 0, y: 0, z: w }; const r = resetFlight('final'); Object.assign(S, r, { flapPos: 30 }); let miss = 0; hp = 0;
+    fly(240, () => { const d = -500 - F.pos.x, err = Math.max(0, (d + 150) * .0524) - F.pos.y, z = F.pos.z + 120; if (F.pos.x > -500) miss = Math.max(miss, Math.abs(z));
+      if (F.onGround) { S.throttle = 0; S.brake = F.gs < 40 ? .3 : 0; S.pitch = F.gs < 35 ? .8 : .15; S.roll = cl(-w * .1 - F.bank * .03, -1, 1); S.rudder = cl((130 - F.hdg - z * .4 - F.vel.z * 1.5) * .1 - F.turnRate * .05, -1, 1); return F.gs > 1; }
+      S.rudder = cl(F.slip * .5, -1, 1); S.roll = cl((cl(-z * .12 - F.vel.z * 1.6, -15, 15) - F.bank) * .04, -1, 1);
+      if (F.aglFt > 18) { S.throttle = cl(r.throttle + err * .03 + (-F.vel.y - 1.8) * .08, 0, 1); holdIas(v.approach); } else { S.throttle = 0; holdPitch(cl(5 + (-F.vel.y - 1) * 4, 1, 9)); } });
+    check('landing survives, wind ' + w, F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed, F.touchdown); check('touchdown, fpm', F.touchdown?.fpm ?? 9999, 0, 400); check('off the centre line, m', miss, 0, 15); check('stopped', F.gs, 0, 1.2);
+  } F.wind = { x: 0, y: 0, z: 0 };
+  on({ throttle: .15 }); resetFlight('ramp'); fly(30, () => { S.brake = F.gs > 10 ? .3 : 0; S.rudder = -F.turnRate * .09; }); check('taxi, kt', F.gs, 4, 14); check('taxi straight', Math.abs(((F.hdg - 40 + 540) % 360) - 180), 0, 8);
+  for (const s of [1, -1]) { const h = F.hdg; fly(4, () => { S.rudder = s; S.brake = F.gs > 10 ? .3 : 0; }); check(`taxi turn ${s > 0 ? 'right' : 'left'}`, s * (((F.hdg - h + 540) % 360) - 180), 15, 170); check('stays upright', Math.abs(F.bank), 0, 6); }
+  on({ throttle: .55, brake: 1 }); resetFlight('ramp'); fly(10, () => { S.pitch = 1; }); check('brakes hold the run-up, m', Math.hypot(F.pos.x, F.pos.z), 0, 1); check('no nose-over', F.crashed ? 1 : 0, 0, 0);
+  let nan = 0; F.turbulence = 1; for (let i = 0; i < 18000; i++) { if (i % 40 == 0) for (const k of ['pitch', 'roll', 'rudder', 'trim', 'throttle']) S[k] = Math.random() * 2 - (k == 'throttle' ? 0 : 1); if (F.crashed || i % 1500 == 0) resetFlight('air'); tick(); if (![F.pos.y, F.ias, F.pitch, F.g, F.slip, S.rpm, S.boost].every(isFinite)) nan++; } check('NaN frames', nan, 0, 0); F.turbulence = 0;
+}
 if (bad.length) { console.log(bad.length + ' failed'); process.exitCode = 1; } else console.log('flight ok');

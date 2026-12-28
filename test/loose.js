@@ -5,7 +5,7 @@
   const REACH = .004, T = [], v = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)], up = []; scene.updateMatrixWorld(true);
   const root = (p, i) => { while (p[i] != i) i = p[i] = p[p[i]]; return i; };
   (function each(o) {
-    if (!o.visible) return; o.children.forEach(each); if (!o.isMesh || o.material.opacity == 0) return;
+    if (!o.visible) return; o.children.forEach(each); if (!o.isMesh || o.userData.shade || o.material.opacity == 0) return;
     // baked meshes hold many parts: triangles that share a corner belong together
     const P = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : P.count, tri = new Float32Array(n * 3), seen = new Map(), own = [], id = [];
     for (let i = 0; i < n; i++) {

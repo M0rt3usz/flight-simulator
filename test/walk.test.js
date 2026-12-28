@@ -1,13 +1,13 @@
 // Walking and bumping into things. Run: node test/walk.test.js
 const assert = require('assert'), Walk = require('../js/walk.js'), fs = require('fs');
 const list = f => eval(fs.readFileSync(__dirname + '/../js/' + f, 'utf8').match(/^\s*solid: (\[\[.*\]\]),$/m)[1]);   // the real boxes, so they cannot drift apart
-const planes = { c152: list('cockpit.js'), at3: list('at3.js') }, hangar = { x: 30, z: 60, hx: 13, hz: 10, ry: .9 };
+const planes = { c152: list('cockpit.js'), at3: list('at3.js'), an2: list('an2.js') }, hangar = { x: 30, z: 60, hx: 13, hz: 10, ry: .9 };
 const gap = (p, b) => { const c = Math.cos(b.ry), s = Math.sin(b.ry), dx = p.x - b.x, dz = p.z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - b.hx), Math.max(0, Math.abs(dx * s + dz * c) - b.hz)); };
 const free = (p, all, what) => { for (const b of all) assert(gap(p, b) > .27, `${what} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`); };
 
 for (const id in planes) for (const hdg of [40, 130, 287]) {
-  const all = [...Walk.boxes(planes[id], 5, 6, hdg), hangar], st = Walk.spot(5, 6, hdg, all); free(st, all, id + ' start');
-  const side = Math.hypot(st.x - 5, st.z - 6); assert(side > 3 && side < 8);
+  const all = [...Walk.boxes(planes[id], 5, 6, hdg), hangar], st = Walk.spot(5, 6, hdg, all, undefined, id == 'an2' ? 1.7 : 1); free(st, all, id + ' start');
+  const side = Math.hypot(st.x - 5, st.z - 6); assert(side > 3 && side < 14);
   // from every direction, at 60 and at 8 frames a second, straight at the airplane and at the hangar
   for (const goal of [[5, 6], [30, 60]]) for (let a = 0; a < 360; a += 5) for (const step of [.03, .57]) {
     const p = { x: goal[0] + 30 * Math.cos(a), z: goal[1] + 30 * Math.sin(a) }; if (all.some(b => gap(p, b) < .5)) continue;
@@ -16,7 +16,7 @@ for (const id in planes) for (const hdg of [40, 130, 287]) {
   }
   // wandering about never gets inside and never gets stuck
   const p = { ...st }; let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 3000; i++) { const a = rnd() * 7; for (let k = 0; k < 5; k++) Walk.move(p, Math.cos(a) * .2, Math.sin(a) * .2, all); free(p, all, id + ' wander'); if (Math.hypot(p.x - 5, p.z - 6) > 12) Object.assign(p, st); }
+  for (let i = 0; i < 3000; i++) { const a = rnd() * 7; for (let k = 0; k < 5; k++) Walk.move(p, Math.cos(a) * .2, Math.sin(a) * .2, all); free(p, all, id + ' wander'); if (Math.hypot(p.x - 5, p.z - 6) > 16) Object.assign(p, st); }
   const far = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const q = { ...p }; Walk.move(q, Math.cos(k * .785) * .3, Math.sin(k * .785) * .3, all); return Math.hypot(q.x - p.x, q.z - p.z); }); assert(Math.max(...far) > .25, 'stuck');
 }
 { // heading 130 puts the nose along +x

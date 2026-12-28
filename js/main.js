@@ -98,8 +98,8 @@ function focusCtl(id) {
   if (innerWidth <= 700) drawer(false);   // the drawer would cover the control
   const o = parts[id].objs[0], box = new THREE.Box3().setFromObject(o), c = box.getCenter(V(0, 0, 0)), s = box.getSize(V(0, 0, 0)).length(), out = CTL[id].where == 'out';
   if (out) { const d = V(c.x < -.05 ? -1 : c.x > .05 ? 1 : -.7, .7, -1).normalize().multiplyScalar(max(1.6, s * 1.6)); fly(0, c.clone().add(d).toArray(), c.toArray()); }
-  else { const eye = V(c.x < 0 ? -ship.eye[0] : ship.eye[0], ship.eye[1], ship.eye[2]); if (id.startsWith('seat')) eye.set(0, 1.75, .75); if (id == 'fuelValve') eye.x = 0; const L = eye.distanceTo(c); fly(1, c.clone().lerp(eye, clamp(max(.26, s * 1.9) / L, 0, .92)).toArray(), c.toArray(), 50);
-    ray.set(C.pos, c.clone().sub(C.pos).normalize()); const yoke = id == 'roll' || id == 'pitch', hit = ray.intersectObject(yokes, true)[0];
+  else { const eye = V(c.x < 0 ? -ship.eye[0] : ship.eye[0], ship.eye[1], ship.eye[2]); if (id.startsWith('seat')) eye.set(0, eye.y + .07, eye.z - .35); if (ship.cabin && c.z > ship.cabin[2]) eye.set(...ship.cabin); if (/^(fuelValve|jump|cabDoor)$/.test(id)) eye.x = 0; const L = eye.distanceTo(c); fly(1, c.clone().lerp(eye, clamp(max(.26, s * 1.9) / L, 0, .92)).toArray(), c.toArray(), 50);
+    ray.set(C.pos, c.clone().sub(C.pos).normalize()); let up = o; while (up && up != yokes) up = up.parent; const yoke = !!up, hit = ray.intersectObject(yokes, true)[0];
     if (yoke) showYokes(true); else if (yokes.visible && hit && hit.distance < C.pos.distanceTo(c)) { showYokes(false); yokes.auto = true; } }
   C.view = ''; mark();
 }
@@ -117,10 +117,10 @@ function pick(e) {
   return null;
 }
 let hot = null, sel = null, drag = null, lastMove = null; const lights = new Map(), touches = new Map();
-const glow = m => { if (!lights.has(m)) { const k = m.clone(); if (k.emissive) { k.emissive.set(0xffb020); k.emissiveMap = null; k.emissiveIntensity = .38; } lights.set(m, k); } return lights.get(m); };
+const glow = m => { if (!lights.has(m)) { const k = m.clone(); k.onBeforeCompile = m.onBeforeCompile; if (k.emissive) { k.emissive.set(0xffb020); k.emissiveMap = null; k.emissiveIntensity = .38; } lights.set(m, k); } return lights.get(m); };
 function hover(id) {
   if (id == hot) return;
-  const paintIt = (i, on) => { if (i && CTL[i].type != 'gauge') for (const o of parts[i].objs) o.traverse(m => { if (m.isMesh) { if (on) { m.userData.m0 = m.material; m.material = glow(m.material); } else if (m.userData.m0) { m.material = m.userData.m0; m.userData.m0 = null; } } }); };
+  const paintIt = (i, on) => { if (i && CTL[i].type != 'gauge') for (const o of parts[i].objs) o.traverse(m => { if (m.isMesh && !m.userData.shade) { if (on) { m.userData.m0 = m.material; m.material = glow(m.material); } else if (m.userData.m0) { m.material = m.userData.m0; m.userData.m0 = null; } } }); };
   paintIt(hot, false); hot = id; paintIt(id, true); cv.style.cursor = id ? CTL[id].type == 'gauge' ? 'help' : 'pointer' : 'grab'; tip();
 }
 function tip(e) {
@@ -147,7 +147,7 @@ cv.addEventListener('pointerdown', e => {
   const id = pick(e); hover(id); tip(e); drag = { id, x: e.clientX, y: e.clientY, moved: 0, b: e.button, v0: S[id], p0: S.pitch };
 });
 const spread = () => { const [a, b] = [...touches.values()]; return hypot(a[0] - b[0], a[1] - b[1]); };
-const zoom = k => { if (Walk.on) return; if (Free.on) return Free.zoom(k); C.anim = null; if (C.in) C.fov = clamp(C.fov * k, 12, 100); else C.r = clamp(C.r * k, .7, 38); };
+const zoom = k => { if (Walk.on) return; if (Free.on) return Free.zoom(k); C.anim = null; if (C.in) C.fov = clamp(C.fov * k, 12, 100); else C.r = clamp(C.r * k, .7, 38 * (ship.size || 1)); };
 cv.addEventListener('pointermove', e => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (!drag) { lastMove = e; return; }
@@ -221,18 +221,19 @@ for (const n of ['pointermove', 'pointerdown']) addEventListener(n, awake); awak
 addEventListener('keydown', e => { if (e.target.tagName == 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return; const v = Object.keys(VIEWS)[+e.key - 1]; if (v) go(v); });
 
 // ---- airplane choice
-let shown = {};
+let shown = {}; const BUILD = { at3: buildAT3, an2: buildAn2 };
 function use(id) {
   if (ship?.id == id) return;
   hover(null); lights.clear(); if (ship) { scene.remove(ship.air); showYokes(true); } setPlane(id);
-  ship = MODELS[id] || buildAT3(); ({ air, parts, lit, lamps, screens, yokes, prop, propBlur } = ship); live.list = ship.live; Object.assign(CTL, ship.gauges); VIEWS = ship.views; shown = {};
+  ship = MODELS[id] || BUILD[id](); ({ air, parts, lit, lamps, screens, yokes, prop, propBlur } = ship); live.list = ship.live; Object.assign(CTL, ship.gauges); VIEWS = ship.views; shown = {};
   if (!ship.pickIn) {
     // the cockpit view draws the world and the airplane in two depth ranges: layer 0 = world, layer 1 = airplane, lights in both
-    bake(air); air.traverse(o => { if (o.isMesh && o.material.transparent) o.castShadow = false; o.isLight ? o.layers.enableAll() : o.layers.set(1); });
+    bake(air); air.traverse(o => { o.isLight ? o.layers.enableAll() : o.userData.shade || o.layers.set(1); });
+    let n = 0; air.traverse(o => { n += !!o.isPointLight; }); console.assert(n <= 9, 'more lamps than the shaders are made for'); for (; n < 9; n++) { const l = new THREE.PointLight(0, 0); l.layers.enableAll(); air.add(l); }   // every airplane has as many, or all shaders would have to be made again for each
     const ids = Object.keys(parts), out = id => CTL[id].where == 'out' || parts[id].out;
     ship.pickIn = [...new Set(ids.filter(id => CTL[id].where != 'out').flatMap(id => parts[id].objs))]; ship.pickOut = ids.filter(out).flatMap(id => parts[id].out || parts[id].objs);
   }
-  scene.add(air); air.add(fill); fill.position.set(...ship.fill);
+  scene.add(air); air.add(fill); fill.position.set(...ship.fill); fill.distance = ship.fill[3] || 2.6; Light.fit(ship.size, ship.centre);
   $('views').innerHTML = Object.entries(VIEWS).map(([k, v], i) => `<button data-v="${k}">${v.t}<kbd>${i < 9 ? i + 1 : ''}</kbd></button>`).join('') + '<button data-v="free">Free camera<kbd>V</kbd></button>';
   const list = CONTROLS.filter(c => has(c)); groups = [...new Set(list.map(c => c.grp))];
   $('all').innerHTML = groups.map(g => `<h3>${g}</h3>` + list.filter(c => c.grp == g).map(c => `<div class="row" data-id="${c.id}"><button class="nm" data-go="1">${c.name}</button><output></output>${c.type == 'push' ? '<button data-d="1" class="one">Press</button>' : `<button data-d="-1" aria-label="${c.name}, previous">−</button><button data-d="1" aria-label="${c.name}, next">+</button>`}</div>`).join('')).join('');
@@ -271,7 +272,9 @@ function pose(dt) {
     shown[id] = s; parts[id].at = k ?? s; for (const p of parts[id].poses) p(k ?? s); moved = true;
   }
   ship.pose(shown);
-  if (moved || S.rpm || S.flapPos != shWas) renderer.shadowMap.needsUpdate = true; shWas = S.flapPos;
+  // the shadow is drawn again only when something moved: a control, the flaps, a slow propeller (a fast one casts none) or the sun as the airplane turns
+  const spin = S.rpm / Plane.now.gear, slow = spin < 400; for (const b of prop.children) if (b.userData.shade) b.visible = slow;
+  if (moved || spin && slow || S.flapPos != shWas || slow != pose.slow || Light.turned()) renderer.shadowMap.needsUpdate = true; shWas = S.flapPos; pose.slow = slow;
 }
 function glowLamps() {
   const t = S.t, st = (t % 1.1), on = {
@@ -286,7 +289,7 @@ function frame(now) {
   const noteWas = S.note, igWas = S.ign; const flying = FlightUI.mode == 'fly', go1 = !FlightUI.paused;
   if (go1) { S.ias = flying ? F.ias : 0; step(dt); if (flying) { stepFlight(dt, World); if (F.crashed) S.running = false; } pose(dt); for (const f of live.list) f(dt); }
   FlightUI.update(dt); moveWorld(dt); if (go1) { Walk.update(dt); Free.update(dt); } if (FlightUI.home && !calm && !C.anim) C.th += dt * .06;
-  if (go1) S.propAngle += S.rpm / Plane.now.gear * PI / 30 * dt; prop.rotation.z = -S.propAngle; const bl = smooth(250, 900, S.rpm / Plane.now.gear); propBlur.material.opacity = bl * (C.in ? .07 : .2); for (const b of prop.children) if (b.geometry.attributes.uv && b.material.map) { b.material.transparent = bl > 0; b.material.opacity = 1 - bl * .94; }
+  if (go1) S.propAngle += S.rpm / Plane.now.gear * PI / 30 * dt; prop.rotation.z = -S.propAngle; const bl = smooth(250, 900, S.rpm / Plane.now.gear); propBlur.material.opacity = bl * (C.in ? .07 : .2); for (const b of prop.children) if (b.isMesh && b.geometry.attributes.uv && b.material.map) { b.material.transparent = bl > 0; b.material.opacity = 1 - bl * .94; }
   { // engine tremble, and the shudder of air breaking away near the stall
     const k = S.running ? .0006 * (1 - S.rpm / Plane.now.gear / 4000) : 0, b = calm || F.onGround ? 0 : clamp((F.stall - .1) / .6) * .0035;
     air.position.set(0, sin(S.t * 71) * (k + b), 0); air.rotation.z = sin(S.t * 53) * (k * .8 + b);
@@ -303,8 +306,10 @@ function frame(now) {
   fill.intensity = C.in && !Walk.on && !night ? 2.2 : 0; sky.position.copy(cam.position); World.update(go1 ? dt : 0, camW.copy(cam.position).applyQuaternion(Q).add(P0), night);
   Fx.draw(!!C.in && !Walk.on, dt);
 }
-const ro = new ResizeObserver(() => { const w = holder.clientWidth, h = holder.clientHeight; if (!w || !h) return; const was = cam.aspect; renderer.setSize(w, h); Fx.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (C.view && abs(was - cam.aspect) > .15) { go(C.view); C.anim = null; } }); ro.observe(holder);
+const sizeUp = () => { const w = holder.clientWidth, h = holder.clientHeight; if (!w || !h) return false; renderer.setSize(w, h); Fx.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); return true; };
+const ro = new ResizeObserver(() => { const was = cam.aspect; if (!sizeUp()) return; if (C.view && abs(was - cam.aspect) > .15) { go(C.view); C.anim = null; } }); ro.observe(holder);
 
 window.claude?.hot?.snapshot?.(() => ({ v: Object.fromEntries(Object.entries(S).filter(([, v]) => typeof v != 'object')), view: C.view, night, plane: ship.id }));
-const boot = d => { use(MODELS[d?.plane] || d?.plane == 'at3' ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use, look: () => go('walk') }); Free.init(); Walk.init({ getIn: () => go('ahead'), begin: () => { Free.stop(); C.anim = null; C.in = 0; C.view = ''; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; mark(); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; if (!d?.v) FlightUI.menu(); $('load').remove(); requestAnimationFrame(frame); };
+const boot = d => { use(PLANES[d?.plane] ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use, look: () => go('walk') }); Free.init(); Walk.init({ getIn: () => go('ahead'), begin: () => { Free.stop(); C.anim = null; C.in = 0; C.view = ''; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; mark(); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; if (!d?.v) FlightUI.menu(); 
+  const begin = () => { $('load').remove(); requestAnimationFrame(frame); }; sizeUp() ? Fx.warm().then(begin, begin) : begin(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

@@ -12,9 +12,7 @@ function buildAT3() {
   const wid = curve([[-1, .122], [-.97, .185], [-.92, .245], [-.83, .310], [-.7, .362], [-.5, .408], [0, .462], [.45, .505], [.9, .53], [1.6, .53], [2.1, .475], [3.2, .29], [4.1, .125], [4.45, .045]]);
   const mid = curve([[-1, 1.20], [-.8, 1.12], [-.4, 1.02], [.4, .965], [1.9, .94], [3.2, .87], [4.45, .80]]);
   const nT = curve([[-1, 2], [-.8, 2.25], [-.4, 2.7], [.1, 3], [.45, 3.1], [.9, 2.5], [1.9, 2.4], [4.45, 2]]), nB = curve([[-1, 2], [-.8, 2.2], [-.4, 2.8], [0, 3.6], [.6, 4.5], [1.9, 4.2], [3.2, 2.8], [4.45, 2]]);
-  const sec = (z, th, off = 0) => { const w = wid(z) - off, c = mid(z), h = (th > 0 ? top(z) - c : c - bot(z)) - off, n = (th > 0 ? nT : nB)(z), C = cos(th), N = sin(th), r = pow(pow(abs(C) / w, n) + pow(abs(N) / h, n), -1 / n); return [max(0, r * C), c + r * N, z]; };
-  const half = (z, y, off = 0) => { const c = mid(z), h = (y > c ? top(z) - c : c - bot(z)) - off, n = (y > c ? nT : nB)(z); return (wid(z) - off) * pow(max(0, 1 - pow(abs(y - c) / h, n)), 1 / n); };
-  const ang = (z, y) => { let a = -H, b = H; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; sec(z, m)[1] < y ? a = m : b = m; } return a; };
+  const { sec, half, ang, both, patch } = hullOf({ top, bot, wid, mid, nT, nB, z0: -1, z1: 4.45, uv: s => uv(s) });   // js/airframe.js
   // side view of the canopy: sill is where it leaves the body, rim is the lower edge of the glass inside its white frame
   const sill = curve([[Z0, top(Z0)], [.375, 1.31], [.41, 1.20], [.46, 1.11], [.53, 1.045], [.62, 1.015], [.9, 1.010], [1.30, 1.0], [1.40, 1.01], [1.48, 1.05], [Z1, top(Z1)]]);
   const rim = curve([[G0, top(G0)], [.475, 1.32], [.51, 1.225], [.56, 1.155], [.63, 1.11], [.72, 1.092], [.9, 1.088], [1.28, 1.075], [1.36, 1.085], [1.43, 1.12], [G1, top(G1)]]);
@@ -43,15 +41,6 @@ function buildAT3() {
   const gloss = o => new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .1, ...o }), white = gloss({ color: 0xf5f5f2, side: THREE.DoubleSide }), blue = gloss({ color: new THREE.Color(BLUE) });
   const uv = s => (x, y, z) => { const u = (z - PZ) / PW; return [s > 0 ? 1 - u : u, (y - PY) / PH]; };
   const skin = { '-1': gloss({ map: paintSide(false), side: THREE.DoubleSide }), 1: gloss({ map: paintSide(true), side: THREE.DoubleSide }) };
-  // patch of skin between two stations and two angles; zs and as may be functions of the other parameter, e > 1 crowds the stations toward za, e = 0 toward both ends
-  const both = u => u - .93 * sin(2 * PI * u) / (2 * PI);
-  const patch = (s, za, zb, aa, ab, nz, na, m, off = 0, inner = false, e = 1) => {
-    const g = (f, t) => typeof f == 'function' ? f(t) : f, at2 = (u, v) => { const z = lerp(g(za, v), g(zb, v), e ? pow(u, e) : both(u)); return [z, lerp(g(aa, z), g(ab, z), v)]; };
-    const o = mesh(surf((u, v) => { const p = sec(...at2(u, v), off); return [s * p[0], p[1], p[2]]; }, nz, na, { flip: (s > 0) != inner, uvf: uv(s) }), m), N = o.geometry.attributes.normal, d = .002;
-    // normals from the body itself: where the canopy edge runs along a section, the grid's own two directions are nearly parallel
-    for (let i = 0, k = 0; i <= nz; i++) for (let j = 0; j <= na; j++, k++) { const [z0, t] = at2(i / nz, j / na), z = clamp(z0, -.998, 4.448), n = V(...sec(z, t + d, off)).sub(V(...sec(z, t - d, off))).cross(V(...sec(z + d, t, off)).sub(V(...sec(z - d, t, off)))).normalize(), q = inner ? -1 : 1; N.setXYZ(k, s * n.x * q, n.y * q, n.z * q); }
-    return o;
-  };
   const trim = std(0x8f959b, .9), trimDk = std(0x4b4f55, .85), felt = std(0x101113, 1, 0, { side: THREE.DoubleSide, envMapIntensity: 0 }), seatM = std(0x2f3a4a, .95), seatIn = std(0x596b82, .95); for (const m of [trim, trimDk]) { m.side = THREE.DoubleSide; m.bumpMap = gSkin; m.bumpScale = .5; } for (const m of [seatM, seatIn]) upholster(m, 'linen', .27);
   const canopy = group(), HY = 1.02, HZ = .02, Cn = at(group(canopy), 0, HY, HZ); canopy.position.set(0, -HY, -HZ); Cn.userData.dyn = canopy.userData.dyn = true; canopy.userData.ctl = 'canopy'; air.add(Cn);
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x9b9a9a, transparent: true, opacity: .30, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });

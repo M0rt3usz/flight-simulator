@@ -1,4 +1,5 @@
 // What makes each airplane different: weights, aerodynamics, engine and systems. No DOM or three.js, so the tests can run it in Node.
+// An-2 sizes and weights are the maker's; rpm, boost and gear ratio are the ASz-62IR's; the coefficients are fitted to its published climb, cruise and top speed.
 // AT-3 sizes, weights, speeds, flap and tail angles are from the EASA data sheet A.021; the coefficients are fitted to its published speeds and climb.
 const PLANES = {
   c152: {
@@ -31,6 +32,22 @@ const PLANES = {
       NOSE: [0, -.05, -.38, .165], MAIN: [1.16, -.06, .97, .19], SKID: [0, .72, 4.35],
       HARD: [[-3.77, .72, 1.1, 'A wing tip hit the ground.'], [3.77, .72, 1.1, 'A wing tip hit the ground.'], [0, .335, -1.06, 'The propeller hit the ground.'],
         [0, 1.63, 1.28, 'The airplane turned over.'], [0, 2.2, 4.7, 'The airplane turned over.'], [0, .53, .9, 'The belly hit the ground.']],
+    },
+  },
+  an2: {
+    id: 'an2', name: 'Antonov An-2', gear: 16 / 11, flaps: [0, 15, 30, 40], flapRate: 5, flapBus: 'cbFlap',
+    fuel: [110, 110],   // US gallons, of 158 a side
+    v: { rotate: 45, climb: 76, approach: 68, glide: 75, vfe: 84, vne: 162 }, gMax: 5.5, gMin: -2,
+    rpm: { idle: 600, full: 2500, unload: 14.5, burn: [4, 78], alternator: 1000, crank: 90, governor: [1500, 2200] },   // full: with the blades fully fine. The governor holds what the propeller lever asks for
+    aero: {
+      EMPTY: 3700, AREA: 71.5, SPAN: 18.17, CHORD: 2.27, IX: 20400, IY: 34800, IZ: 17200, CG: [0, 2.4, 2.03],   // both wings as one: area together, span of the upper
+      WING_X: 4.1, WING_Y: .75, WING_Z: .16, SLOPE: 4.3, CL0: .38, STALL: .41, SOFT: .045, DIHEDRAL: .05, INDUCED: .098, BODY: .021,
+      FLAP_CL: .95, FLAP_CD: [.03, .06], FLAP_CM: .21, FLAP_STALL: .05, POST: .8, BLANKET: .3, AFT: .5, YAWD: 2, TWIST: .044,
+      TAIL_S: 12.3, TAIL_Z: 7.0, TAIL_Y: 1.6, TAIL_A: 3.7, ELEV: [.37, .18], TRIM: .085, TAIL_SET: .012, FIN_S: 5.85, FIN_Z: 7.6, FIN_Y: 2, FIN_A: 2.5,
+      PROP_D: 3.6, POWER: 746000, RIG: 3.4, PROP_AT: [.04, -3.35],
+      NOSE: [0, 1.63, 9.13, .24, 1.73], MAIN: [1.78, -.12, 1.19, .30], SKID: [0, 2.4, 10.3],   // NOSE is the tail wheel; its last number is how high it stands above the main wheels when the airplane is level
+      HARD: [[-7.15, 1.95, 2.5, 'A wing tip hit the ground.'], [7.15, 1.95, 2.5, 'A wing tip hit the ground.'], [-9, 4.05, 2.6, 'A wing tip hit the ground.'], [9, 4.05, 2.6, 'A wing tip hit the ground.'], [0, .64, -1.32, 'The propeller hit the ground.'],
+        [0, 4.3, 2.4, 'The airplane turned over.'], [0, 6, 9.5, 'The airplane turned over.'], [0, 1.53, 2, 'The belly hit the ground.']],
     },
   },
 };

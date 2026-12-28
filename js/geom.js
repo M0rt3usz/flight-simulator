@@ -116,7 +116,7 @@ function label(text, h, { bg = null, fg = '#f2f2ee', font = '600 44px "Arial Nar
     lines.forEach((l, i) => c.fillText(l, w / 2, pad / 2 + 50 * i + 27));
   });
   const k = h * lines.length / H, m = new THREE.Mesh(new THREE.PlaneGeometry(w * k, H * k), new THREE.MeshStandardMaterial({ map: t, transparent: !bg, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  m.receiveShadow = true;
+  m.receiveShadow = true; m.userData.plate = true;
   return m;
 }
 function roundPoly(c, pts, r) {
@@ -158,24 +158,61 @@ const weave = c => { for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) {
 const gVinyl = grain(.06, speck(1500, 4)), gCloth = grain(.05, weave);
 for (const [k, t, s] of [['vinyl', 'leather', .3], ['clothDark', 'leather', .3], ['cloth', 'linen', .27], ['headliner', 'linen', .27], ['carpet', 'carpet', .6]]) upholster(M[k], t, s);
 M.belt.side = M.headliner.side = THREE.DoubleSide; Object.assign(M.belt, { bumpMap: gCloth, bumpScale: 1 });
-// Merge static meshes that share a palette material, stopping at anything that moves. Cuts draw calls by about 10x.
-function bake(root) {
-  const inv = root.updateWorldMatrix(true, true) || root.matrixWorld.clone().invert(), by = new Map(), shared = new Set(Object.values(M).filter(m => !m.transparent));
-  const walk = o => { for (const c of [...o.children]) { if (c.userData.dyn) { bake(c); continue; } walk(c); if (c.isMesh && shared.has(c.material) && !c.children.length) { if (!by.has(c.material)) by.set(c.material, []); by.get(c.material).push(c); } } };
+// Every plain palette colour in one material: colour, roughness and metalness travel with the corners, so a knob of five colours is one draw call.
+const PAINT = std(0xffffff, 1, 1, { vertexColors: true });
+const PAINT2 = PAINT.clone(); PAINT2.side = THREE.DoubleSide;
+PAINT.onBeforeCompile = PAINT2.onBeforeCompile = s => {
+  s.vertexShader = 'attribute vec2 rm;varying vec2 vRm;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRm=rm;');
+  s.fragmentShader = 'varying vec2 vRm;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vRm.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vRm.y;');
+};
+// What casts the shadow: bare shapes on layer 3, which only the shadow camera sees
+const CAST = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(side => new THREE.MeshBasicMaterial({ side }));
+// All label() plates of an airplane on one sheet, so they draw together. lit ones follow the panel light
+function sheet(root) {
+  const W = 2048, all = []; root.traverse(o => { const m = o.material; if (o.userData.plate && !o.children.length && m.opacity == 1 && m.color.getHex() == 0xffffff && !m.alphaTest) all.push(o); });
+  if (all.length < 2) return;
+  let x = 0, y = 0, row = 0; const put = [], t = m => m.map.image;
+  for (const o of all.sort((a, b) => t(b.material).height - t(a.material).height)) { const { width: w, height: h } = t(o.material); if (w > W) continue; if (x + w > W) { x = 0; y += row + 2; row = 0; } if (y + h > W) break; put.push([o, x, y, w, h]); x += w + 2; row = max(row, h); }
+  const H = y + row > 1024 ? 2048 : y + row > 512 ? 1024 : 512, map = canvas(W, H, c => { for (const [o, x, y] of put) c.drawImage(t(o.material), x, y); }), base = { map, transparent: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const mats = [new THREE.MeshStandardMaterial(base), new THREE.MeshStandardMaterial({ ...base, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 })], isLit = new Set(lit), gone = new Set(); lit.push(mats[1]);
+  for (const [o, x, y, w, h] of put) { const k = o.material, uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / W, 1 - (y + (1 - uv.getY(i)) * h) / H); o.material = mats[+isLit.has(k)]; gone.add(k); k.map.dispose(); }
+  const keep = lit.filter(m => !gone.has(m)); lit.length = 0; lit.push(...keep); return mats;
+}
+// Merge static meshes that share a material, stopping at anything that moves.
+// Materials that look the same are taken for one. Anything that glows, is lit by the panel light or lets light through may change, so it stays by itself.
+function bake(root, plates = sheet(root) || [], looks = new Map()) {
+  const inv = root.updateWorldMatrix(true, true) || root.matrixWorld.clone().invert(), by = new Map(), shadow = [[], [], []], grainy = new Set(Object.values(M)), isLit = new Set(lit), id = t => t ? t.uuid : '';
+  const target = m => {
+    if (plates.includes(m)) return m; if (m.transparent || m.polygonOffset || isLit.has(m) || !m.emissive || m.emissive.getHex() || m.alphaTest && !m.map) return null;
+    if (m.type == 'MeshStandardMaterial' && !m.map && !m.bumpMap && !m.normalMap && !m.roughnessMap && m.side != THREE.BackSide) return m.side ? PAINT2 : PAINT;
+    const k = [m.type, id(m.map), id(m.normalMap), id(m.bumpMap), id(m.roughnessMap), m.color.getHex(), m.roughness, m.metalness, m.clearcoat, m.clearcoatRoughness, m.side, m.alphaTest, m.bumpScale, m.normalScale.x, m.envMapIntensity, m.depthWrite].join(); if (!looks.has(k)) looks.set(k, m); return looks.get(k);
+  };
+  const walk = o => { for (const c of [...o.children]) {
+    if (c.userData.dyn) { bake(c, plates, looks); continue; }
+    walk(c); if (!c.isMesh) continue; const m = c.material, g = c.geometry;
+    if (c.castShadow && !m.transparent && !isLit.has(m)) { g.boundingSphere || g.computeBoundingSphere(); if (g.boundingSphere.radius * c.matrixWorld.getMaxScaleOnAxis() > .015) shadow[m.side].push([g, c.matrixWorld.clone()]); }
+    c.castShadow = false; if (c.children.length) continue;
+    const to = target(m); if (!to) continue; const own = grainy.has(m) || !g.attributes.uv ? 0 : 1, k = to.uuid + own; if (!by.has(k)) by.set(k, { m: to, own, list: [] }); by.get(k).list.push(c);
+  } };
+  if (root.isMesh) { const m = root.material, g = root.geometry; if (root.castShadow && !m.transparent) { g.computeBoundingSphere(); if (g.boundingSphere.radius > .015) shadow[m.side].push([g, root.matrixWorld.clone()]); } root.castShadow = false; }
   walk(root);
   const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nm = new THREE.Matrix3();
-  for (const [m, list] of by) if (list.length > 1 || m.bumpMap || m.normalMap) {
-    const P = [], N = [], I = [], U = [];
+  const add = (g, w, P, I, N) => {   // one shape's corners in the root's own frame
+    const p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, k = g.index ? g.index.count : p.count, ix = i => base + (g.index ? g.index.getX(i) : i);
+    mat.multiplyMatrices(inv, w); nm.getNormalMatrix(mat); const f = mat.determinant() < 0;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mat); P.push(v.x, v.y, v.z); if (N) { v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); } }
+    for (let i = 0; i < k; i += 3) f ? I.push(ix(i), ix(i + 2), ix(i + 1)) : I.push(ix(i), ix(i + 1), ix(i + 2));
+    return p.count;
+  };
+  const geo = (P, I, more = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); for (const k in more) g.setAttribute(k, new THREE.Float32BufferAttribute(more[k], k == 'normal' || k == 'color' ? 3 : 2)); g.setIndex(I); return g; };
+  for (const { m, own, list } of by.values()) {
+    const P = [], N = [], I = [], U = [], K = [], R = [], tex = m.map || m.bumpMap || m.normalMap || m.roughnessMap, paint = m == PAINT || m == PAINT2; if (list.length < 2 && !paint && (own || !tex)) continue;
     for (const o of list) {
-      const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, k = g.index ? g.index.count : p.count;
-      mat.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mat); const f = mat.determinant() < 0;
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mat); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); }
-      const ix = i => base + (g.index ? g.index.getX(i) : i);
-      for (let i = 0; i < k; i += 3) f ? I.push(ix(i), ix(i + 2), ix(i + 1)) : I.push(ix(i), ix(i + 1), ix(i + 2));
-      o.removeFromParent();
+      const n = add(o.geometry, o.matrixWorld, P, I, N), q = o.material; if (paint) for (let i = 0; i < n; i++) { K.push(q.color.r, q.color.g, q.color.b); R.push(q.roughness, q.metalness); }
+      if (tex && own) { const uv = o.geometry.attributes.uv; for (let i = 0; i < n; i++) U.push(uv.getX(i), uv.getY(i)); } o.removeFromParent();
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
-    if (m.bumpMap || m.normalMap) { for (let i = 0; i < P.length; i += 3) { const x = abs(N[i]), y = abs(N[i + 1]), z = abs(N[i + 2]); x > y && x > z ? U.push(P[i + 2], P[i + 1]) : y > z ? U.push(P[i], P[i + 2]) : U.push(P[i], P[i + 1]); } g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); }
-    root.add(mesh(g, m));
+    if (tex && !own) for (let i = 0; i < P.length; i += 3) { const x = abs(N[i]), y = abs(N[i + 1]), z = abs(N[i + 2]); x > y && x > z ? U.push(P[i + 2], P[i + 1]) : y > z ? U.push(P[i], P[i + 2]) : U.push(P[i], P[i + 1]); }
+    const o = mesh(geo(P, I, { normal: N, ...U.length && { uv: U }, ...K.length && { color: K, rm: R } }), m); o.castShadow = false; root.add(o);
   }
+  shadow.forEach((l, side) => { if (!l.length) return; const P = [], I = []; for (const [g, w] of l) add(g, w, P, I); const o = new THREE.Mesh(geo(P, I), CAST[side]); o.castShadow = true; o.userData.shade = true; o.raycast = () => {}; o.layers.set(3); root.add(o); });
 }

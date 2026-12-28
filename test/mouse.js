@@ -8,7 +8,7 @@
   const note = (n, x = '') => log.push(`${n}: ias ${F.ias | 0} agl ${F.aglFt | 0} pitch ${F.pitch.toFixed(1)} bank ${F.bank.toFixed(1)} hdg ${F.hdg | 0} z ${F.pos.z.toFixed(0)} ${x} ${F.crashed}`);
   const steer = v => { document.querySelector('#flyBtn').click(); const c = document.querySelector('[name=mouse]'), was = c.checked; if (was != v) c.click(); return was; }, before = steer(true);
   const begin = async (f, wait = 1200) => { steer(true); const closed = new Promise(r => document.querySelector('#fdlg').addEventListener('close', r, { once: true })); document.querySelector(`[data-f=${f}]`).click(); await closed; await W(wait); FlightUI.paused = true; };   // the pointer counts one second after the menu closes
-  const stick = () => -yokes.children[0].rotation.z;
+  const stick = () => { let z = 0; yokes.traverse(o => { if (o.userData.dyn && Math.abs(o.rotation.z) > Math.abs(z)) z = o.rotation.z; }); return -z; };
   const dh = h => ((h - F.hdg + 540) % 360) - 180, line = g => Math.max(-.6, Math.min(.6, (-120 - F.pos.z) * g - F.vel.z * g * 5 + dh(130) * .012));
   await begin('takeoff'); FlightUI.paused = false; at(1, .9); fly(2, () => {}); log.push('pointer outside the ring at the start, bank asked for: ' + S.rudder.toFixed(2)); check(Math.abs(S.rudder) < .1, 'swerves before the pointer has been in the ring');
   at(0, 0); for (let i = 0; i < 25; i++) scroll(-100); let off = 0, up = 0;

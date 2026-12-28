@@ -11,7 +11,7 @@ const SUN = V(-.60, .56, -.57).normalize();   // where the sun stands over the r
     float z=min(c.z,.9995),j=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),px=1./size.x,s=min(6.*px+max(0.,c.z-.6)*radius,.05),b=0.,k=0.,l=0.;   // past the map's far end the ground is still in shadow, only softer
     for(int i=0;i<${n[0]};i++){float d=unpackRGBAToDepth(textureLod(m,c.xy+disc(i,${n[0]}.,j)*s,0.));if(d<z){b+=d;k+=1.;}}
     if(k<.5)return 1.;
-    float w=clamp((c.z-b/k)*radius,1.3*px,.05);
+    float w=clamp((c.z-b/k)*radius,1.3*px,.05);if(k>${n[0]}.-.5&&w<=s)return 0.;   // every sample blocked over a circle as wide as the soft edge: full shade
     for(int i=0;i<${n[1]};i++)l+=step(z,unpackRGBAToDepth(textureLod(m,c.xy+disc(i,${n[1]}.,j)*w,0.)));
     return mix(l/${n[1]}.,1.,smoothstep(.42,.5,edge));}
   ` + C.shadowmap_pars_fragment.slice(b);
@@ -21,21 +21,24 @@ const SUN = V(-.60, .56, -.57).normalize();   // where the sun stands over the r
 		#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
 		if(receiveShadow&&dot(geometryNormal,directLight.direction)>0.)directLight.color*=getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]);
 		#endif`);
-  // lamps with a short reach hang in the cabin: they stop at its walls and ceiling, or they would shine through onto the wing. The airplane never moves in the scene, so the box stays put
+  // a lamp that is off costs nothing
+  C.lights_fragment_begin = C.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if(directLight.visible)RE_Direct( directLight,');
+  // lamps with a short reach hang in the cabin: they stop at its walls and ceiling, or they would shine through onto the wing. A reach of 4 to 5 m means the An-2's larger cabin. The airplane never moves in the scene, so the box stays put
   const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );'; console.assert(C.lights_fragment_begin.includes(lamp), 'three changed its light code');
-  C.lights_fragment_begin = C.lights_fragment_begin.replace(lamp, lamp + 'if(pointLight.distance<4.){vec3 p=(geometryPosition-viewMatrix[3].xyz)*mat3(viewMatrix);if(abs(p.x)>.6||p.y>1.955)directLight.color=vec3(0.);}');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(lamp, lamp + 'if(pointLight.distance<5.){vec3 p=(geometryPosition-viewMatrix[3].xyz)*mat3(viewMatrix);bool big=pointLight.distance>=4.;if(abs(p.x)>(big?.94:.6)||p.y>(big?3.56+max(0.,1.45-p.z):1.955))directLight.color=vec3(0.);}');
 }
 const Light = (() => {
   const RES = innerWidth < 800 ? 2048 : 4096, SOFT = .0047 * 1.5;   // half the sun's width in the sky, a little exaggerated
   const sun = new THREE.DirectionalLight(0xffffff, 1), far = new THREE.DirectionalLight(0, 0), nobody = new THREE.PerspectiveCamera(); nobody.position.y = 1e7;   // sees nothing, so a render with it only refreshes a shadow
   for (const l of [sun, far]) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(RES, RES); l.layers.enableAll(); }
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 2, far: 34 }); Object.assign(sun.shadow, { bias: -.0002, normalBias: .012, radius: 32 * SOFT / 14 });
-  const at = V(0, -1e9, 0), K = new THREE.Matrix4(), inv = new THREE.Matrix4(), dir = V(0, 0, 0); let E = 0;
+  sun.shadow.bias = -.0002; sun.shadow.radius = 32 * SOFT / 14;
+  const at = V(0, -1e9, 0), K = new THREE.Matrix4(), inv = new THREE.Matrix4(), dir = V(0, 0, 0), drawn = V(0, 0, 0); let E = 0;
+  let size = 1, mid = [0, 1, 2]; function fit(k = 1, at) { size = k; mid = k == 1 ? [0, 1, 2] : at; Object.assign(sun.shadow.camera, { left: -7 * k, right: 7 * k, top: 6 * k, bottom: -6 * k, near: 2 * k, far: 34 * k }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = .012 * k; }   // k = 1 holds the two small airplanes
   function render(l, layer) { l.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true; nobody.layers.set(layer); renderer.setRenderTarget(null); renderer.autoClear = false; renderer.render(scene, nobody); }
   // the airplane stays put and the world turns around it, so the sun turns too
-  function aim() { dir.copy(SUN).applyQuaternion(QI); sun.target.position.set(0, 1, 2); sun.position.copy(dir).multiplyScalar(17.5).add(sun.target.position); }
+  function aim() { dir.copy(SUN).applyQuaternion(QI); sun.target.position.set(...mid); sun.position.copy(dir).multiplyScalar(17.5 * size).add(sun.target.position); }
   function shadows() {
-    if (renderer.shadowMap.needsUpdate) render(sun, 1);
+    if (renderer.shadowMap.needsUpdate) { render(sun, 3); drawn.copy(dir); }
     // the wide map covers more ground the higher the eye is, and is drawn again only when the eye has moved a quarter of the way out
     const h = camW.y - World.height(camW.x, camW.z), e = h < (E == 220 ? 60 : 40) ? 220 : h < (E == 700 ? 260 : 200) ? 700 : 2000;
     if (e != E || hypot(camW.x - at.x, camW.z - at.z) > E * .25) {
@@ -45,5 +48,5 @@ const Light = (() => {
     }
     far.shadow.matrix.multiplyMatrices(K, inv.copy(land.matrixWorld).invert());
   }
-  return { sun, far, dir, aim, shadows };
+  fit(); return { sun, far, dir, aim, fit, shadows, turned: () => dir.distanceToSquared(drawn) > 4e-6 };
 })();

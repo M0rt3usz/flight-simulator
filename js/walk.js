@@ -32,8 +32,8 @@ const Walk = (() => {
     }
     return p;
   }
-  function spot(x, z, hdg, solids, wet = () => false) {              // front left if it is free, else the next corner
-    const ry = (40 - hdg) * DEG, c = Math.cos(ry), s = Math.sin(ry), all = [[-3.6, -3.4], [3.6, -3.4], [-3.6, 6.8], [3.6, 6.8]].map(([u, v]) => ({ x: x + u * c + v * s, z: z - u * s + v * c }));
+  function spot(x, z, hdg, solids, wet = () => false, k = 1) {              // front left if it is free, else the next corner
+    const ry = (40 - hdg) * DEG, c = Math.cos(ry), s = Math.sin(ry), all = [[-3.6, -3.4], [3.6, -3.4], [-3.6, 6.8], [3.6, 6.8]].map(([u, v]) => [u * k, v * k]).map(([u, v]) => ({ x: x + u * c + v * s, z: z - u * s + v * c }));
     return all.find(p => { const q = { ...p }; return clear(q, solids) && Math.hypot(q.x - p.x, q.z - p.z) < 1e-6 && !wet(p.x, p.z); }) || all[0];
   }
 
@@ -61,7 +61,7 @@ const Walk = (() => {
   }
   function start() {
     if (w.on || !can()) return; api.begin();
-    const p = spot(F.pos.x, F.pos.z, F.hdg, solids(), wet), t = new THREE.Vector3(...ship.centre).applyQuaternion(Q).add(P0), y = World.height(p.x, p.z) + EYE;
+    const p = spot(F.pos.x, F.pos.z, F.hdg, solids(), wet, ship.size), t = new THREE.Vector3(...ship.centre).applyQuaternion(Q).add(P0), y = World.height(p.x, p.z) + EYE;
     Object.assign(w, p, { on: true, dist: 0, yaw: Math.atan2(p.x - t.x, p.z - t.z), pitch: Math.atan2(t.y - y, Math.hypot(t.x - p.x, t.z - p.z)) }); show();
   }
   function stop() { if (!w.on) return; w.on = false; down.clear(); show(); }

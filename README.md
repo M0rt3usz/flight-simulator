@@ -1,6 +1,6 @@
-# Cessna 152 and AT-3 flight simulator
+# Cessna 152, AT-3 and An-2 flight simulator
 
-A flight simulator that runs in the browser, with two airplanes: a Cessna 152 and an Aero AT-3. Every switch, lever and knob in both cockpits works. A start menu lets you choose the airplane, the time of day, the wind and the flight. You can start the engine by the checklist, fly a circuit, or walk round the parked airplane.
+A flight simulator that runs in the browser, with three airplanes: a Cessna 152, an Aero AT-3 and the Antonov An-2 SP-DLA, painted as it was for the first An-2 flight round the world in 1997. Every switch, lever and knob in the cockpits works. A start menu lets you choose the airplane, the time of day, the wind and the flight. You can start the engine by the checklist, fly a circuit, or walk round the parked airplane.
 
 ## Run it
 
@@ -40,12 +40,12 @@ node test/flight.test.js
 node test/walk.test.js
 ```
 
-Paste `test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/ui.js` into the page's console, once for each airplane: they answer `ok`, `FAIL` or a list of what is bad. `test/loose.js` lists parts of the airplane that touch nothing (about half a minute). `test/fly.js` is an autopilot to fly with from the console.
+Paste `test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/ui.js` into the page's console, once for each airplane: they answer `ok`, `FAIL` or a list of what is bad. `test/loose.js` lists parts of the airplane that touch nothing (about half a minute). `test/perf.js` measures how long a picture takes in each airplane. `test/fly.js` is an autopilot to fly with from the console.
 
 ## How it is put together
 
-Plain scripts, no build step. `planes.js` holds each airplane's numbers, `systems.js` the engine and electrics, `flight.js` the flight model, `airframe.js` and `cockpit.js` the Cessna, `at3.js` and `at3wing.js` the AT-3, `world.js` the scenery, `walk.js` walking, `freecam.js` the free camera, `light.js` the sun and shadows, `mirror.js` the reflections in puddles and water, `fx.js` ambient occlusion, motion blur, bloom and light beams, `main.js` the camera and controls.
+Plain scripts, no build step. `planes.js` holds each airplane's numbers, `systems.js` the engine and electrics, `flight.js` the flight model, `airframe.js` and `cockpit.js` the Cessna, `at3.js` and `at3wing.js` the AT-3, `an2.js`, `an2wing.js` and `an2cab.js` the An-2, `world.js` the scenery, `walk.js` walking, `freecam.js` the free camera, `light.js` the sun and shadows, `mirror.js` the reflections in puddles and water, `fx.js` ambient occlusion, motion blur, bloom and light beams, `main.js` the camera and controls.
 
 `tex/` holds photographed surfaces from [Poly Haven](https://polyhaven.com) (CC0, free for any use), evened out and packed: `_c` is colour, `_n` bumps in red and green and roughness in blue.
 
-This is a game, not a training device. It is not connected with Cessna or Aero.
+This is a game, not a training device. It is not connected with Cessna, Aero, Antonov, PZL Mielec or the sponsors whose names were on SP-DLA.

@@ -78,4 +78,16 @@ setCtl('ckhz1', 1000); assert.equal(S.ckhz1, 0);
   setPlane('c152'); assert(snap() === clean, 'the 152 comes back as it was'); assert.equal(CTL.flaps.name, 'Wing flap switch');
   for (let i = 0; i < 5; i++) { setPlane('at3'); assert(snap() === fresh); setPlane('c152'); assert(snap() === clean); }
 }
+// ---- the An-2
+{
+  setPlane('an2'); assert(has(CTL.propRpm) && has(CTL.mixture) && !has(CTL.choke) && !has(CTL.canopy) && !has(CTL.propRpm, 'c152')); assert.equal(CTL.ign.vals[3], '1+2');
+  for (const c of CONTROLS.filter(c => has(c))) for (const v of c.type == 'rng' ? [c.min, c.max] : c.vals ? c.vals.map((_, i) => i) : [0, 1]) { S[c.id] = v; const t = fmtCtl(c); assert(t && c.info && !/undefined|NaN/.test(t + c.name + c.info), c.id + ' ' + t); }
+  for (const [, id] of CHECKLIST.an2) assert(!CTL[id] || has(CTL[id]), 'checklist asks for a missing control: ' + id);
+  setPlane('an2'); near(S.boost, 755, 765, 'boost gauge at rest shows the air outside');
+  const DO = { cargo: 0, pbrk: 1, fuelValve: 1, mixture: 1, propRpm: 1, gills: 1, batt: 1, bcn: 1, throttle: .15, alt: 1, vol1: .6, xpdr: 1, dgSet: 40 };
+  for (const [name, id, ok] of CHECKLIST.an2) { if (id == 'ign') start(); else if (id == 'gOil') run(6); else if (id == 'prop' || id == 'primer') { nudge(id, 1); nudge(id, 1); } else setCtl(id, DO[id]); run(.5); assert(ok(), 'checklist step not met: ' + name + ' ' + S.note); }
+  setCtl('throttle', 1); run(8); near(S.rpm, 2150, 2210, 'take-off rpm'); near(S.boost, 1030, 1060, 'take-off boost'); near(S.power, .97, 1.01, 'full power');
+  setCtl('propRpm', .43); run(5); near(S.rpm, 1780, 1820, 'the governor holds the lever setting'); S.ias = 110; run(5); near(S.rpm, 1780, 1820, 'at any airspeed');
+  setCtl('mixture', 0); run(8); assert(!S.running && S.power === 0); near(S.boost, 750, 765, 'boost with the engine stopped');
+}
 console.log('systems ok');

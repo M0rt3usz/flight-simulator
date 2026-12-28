@@ -208,6 +208,24 @@ for (const s of [-1, 1]) {
   air.add(mesh(rbox(.68, .14, .02, .01), M.blackMatte, 0, 1.05, -.76), mesh(rbox(.11, .09, .05, .006), std(0x6a5a3a, 1), .215, .985, -.79));
   for (const s of [-1, 1]) air.add(mesh(new THREE.BoxGeometry(.004, .18, .05), M.blackMatte, s * .335, 1.19, -.74));
 }
+// Body made of superellipse sections: top, bot, wid, mid = heights, half width and height of the widest line along z, nT and nB = how square it is above and below that line.
+// sec: point at an angle, half: half width at a height, ang: angle at a height, off = that far inside the skin
+function hullOf({ top, bot, wid, mid, nT, nB, z0: zA, z1: zB, uv }) {
+  const H = PI / 2;
+  const sec = (z, th, off = 0) => { const w = wid(z) - off, c = mid(z), h = (th > 0 ? top(z) - c : c - bot(z)) - off, n = (th > 0 ? nT : nB)(z), C = cos(th), N = sin(th), r = pow(pow(abs(C) / w, n) + pow(abs(N) / h, n), -1 / n); return [max(0, r * C), c + r * N, z]; };
+  const half = (z, y, off = 0) => { const c = mid(z), h = (y > c ? top(z) - c : c - bot(z)) - off, n = (y > c ? nT : nB)(z); return (wid(z) - off) * pow(max(0, 1 - pow(abs(y - c) / h, n)), 1 / n); };
+  const ang = (z, y) => { let a = -H, b = H; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; sec(z, m)[1] < y ? a = m : b = m; } return a; };
+  const both = u => u - .93 * sin(2 * PI * u) / (2 * PI);
+  // patch of skin between two stations and two angles; zs and as may be functions of the other parameter, e > 1 crowds the stations toward za, e = 0 toward both ends
+  const patch = (s, za, zb, aa, ab, nz, na, m, off = 0, inner = false, e = 1) => {
+    const g = (f, t) => typeof f == 'function' ? f(t) : f, at2 = (u, v) => { const z = lerp(g(za, v), g(zb, v), e ? pow(u, e) : both(u)); return [z, lerp(g(aa, z), g(ab, z), v)]; };
+    const o = mesh(surf((u, v) => { const p = sec(...at2(u, v), off); return [s * p[0], p[1], p[2]]; }, nz, na, { flip: (s > 0) != inner, uvf: uv(s, m) }), m), N = o.geometry.attributes.normal, d = .002;
+    // normals from the body itself: where the canopy edge runs along a section, the grid's own two directions are nearly parallel
+    for (let i = 0, k = 0; i <= nz; i++) for (let j = 0; j <= na; j++, k++) { const [z0, t] = at2(i / nz, j / na), z = clamp(z0, zA + .002, zB - .002), n = V(...sec(z, t + d, off)).sub(V(...sec(z, t - d, off))).cross(V(...sec(z + d, t, off)).sub(V(...sec(z - d, t, off)))).normalize(), q = inner ? -1 : 1; N.setXYZ(k, s * n.x * q, n.y * q, n.z * q); }
+    return o;
+  };
+  return { sec, half, ang, both, patch };
+}
 // propeller blade from radius r0 to R1 with chord, thickness and twist curves
 const bladeGeo = (r0, R1, ch, tk, tw) => surf((u, v) => {
   const r = lerp(r0, R1, u), a = v * 2 * PI, x = cos(a) * ch(r) / 2, y = sin(a) * tk(r) / 2, t = tw(r);

@@ -6,7 +6,7 @@ for (const k of ['standard', 'physical']) THREE.ShaderLib[k].fragmentShader = TH
   gl_FragColor.a=1.-min(1.,dot(totalEmissiveRadiance,vec3(.3,.59,.11))*.35);
   #endif`);
 const Fx = (() => {
-  const fx = { size, draw, cut, rich: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches };   // blur stays off for people who ask for reduced motion
+  const fx = { size, draw, cut, warm, rich: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches };   // blur stays off for people who ask for reduced motion
   let A, B, O, D = [], was = null, wasP = null, mode = '';
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
   const mat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false,
@@ -73,6 +73,11 @@ const Fx = (() => {
     D = [1, 2, 3, 4, 5].map(i => new THREE.WebGLRenderTarget(max(1, s.x >> i), max(1, s.y >> i), { type: THREE.HalfFloatType, depthBuffer: false }));
     blurM.uniforms.col.value = A.texture; blurM.uniforms.dep.value = A.depthTexture; aoM.uniforms.dep.value = B.depthTexture; outM.uniforms.col.value = B.texture; outM.uniforms.occ.value = O.texture; outM.uniforms.dep.value = B.depthTexture; aoM.uniforms.wdep.value = outM.uniforms.wdep.value = A.depthTexture; outM.uniforms.blo.value = D[0].texture;
     aoM.uniforms.px.value.set(1 / s.x, 1 / s.y); outM.uniforms.px.value.set(1 / O.width, 1 / O.height); blurM.uniforms.ratio.value = s.x / s.y; cut();
+  }
+  // Every shader is handed to the graphics driver at once, so it works on them side by side instead of one after another while the first picture waits
+  function warm() {
+    const jobs = [[scene, cam, A], ...[[blurM, B], [aoM, O], [downM, D[0]], [upM, D[0]], [outM, null]].map(([m, to]) => [qs, qc, to, m])].map(([s, c, to, m]) => { if (m) quad.material = m; renderer.setRenderTarget(to); return renderer.compileAsync(s, c); });
+    renderer.setRenderTarget(null); return Promise.all(jobs);
   }
   function cut() { was = null; }                                      // the next picture has nothing to do with the last one
   function full(m, to) { renderer.setRenderTarget(to); quad.material = m; renderer.autoClear = false; renderer.render(qs, qc); }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Cessna 152 and AT-3 flight simulator</title>
-<meta name="claude:search" content="Fly a detailed Cessna 152 or Aero AT-3 in the browser. A compact start menu lets you choose the airplane, time of day, wind and flight: start on the ramp, take off, fly a circuit, land or go sightseeing. The 3D view fills the screen, with a small flight readout, clickable cockpits with working instruments, countryside with towns, a lake and two airfields, walking around the airplane and a free camera. Keyboard, touch or gamepad.">
+<html lang="en"><head><meta charset="utf-8"><title>Cessna 152, AT-3 and An-2 flight simulator</title>
+<meta name="claude:search" content="Fly a detailed Cessna 152, Aero AT-3 or Antonov An-2 in the browser. A compact start menu lets you choose the airplane, time of day, wind and flight: start on the ramp, take off, fly a circuit, land or go sightseeing. The 3D view fills the screen, with a small flight readout, clickable cockpits with working instruments, countryside with towns, a lake and two airfields, walking around the airplane and a free camera. Keyboard, touch or gamepad.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&display=swap"><link rel="stylesheet" href="css/ui.css"></head><body class="start">
 <main id="stage">
@@ -14,5 +14,5 @@
 <div id="load">Building the airplane…</div></main>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='The 3D view could not start: '+(e.message||'the 3D library did not load. Check your connection and reload.')},{capture:true,once:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/planes.js"></script><script src="js/systems.js"></script><script src="js/flight.js"></script><script src="js/geom.js"></script><script src="js/airframe.js"></script><script src="js/cockpit.js"></script><script src="js/at3wing.js"></script><script src="js/at3.js"></script><script src="js/world.js"></script><script src="js/flightui.js"></script><script src="js/flightsound.js"></script><script src="js/walk.js"></script><script src="js/freecam.js"></script><script src="js/light.js"></script><script src="js/mirror.js"></script><script src="js/fx.js"></script><script src="js/main.js"></script>
+<script src="js/planes.js"></script><script src="js/systems.js"></script><script src="js/flight.js"></script><script src="js/geom.js"></script><script src="js/airframe.js"></script><script src="js/cockpit.js"></script><script src="js/at3wing.js"></script><script src="js/at3.js"></script><script src="js/an2wing.js"></script><script src="js/an2cab.js"></script><script src="js/an2.js"></script><script src="js/world.js"></script><script src="js/flightui.js"></script><script src="js/flightsound.js"></script><script src="js/walk.js"></script><script src="js/freecam.js"></script><script src="js/light.js"></script><script src="js/mirror.js"></script><script src="js/fx.js"></script><script src="js/main.js"></script>
 </body></html>
