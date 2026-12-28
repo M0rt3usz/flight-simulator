@@ -8,7 +8,7 @@ function buildAT3() {
   // ---- body: superellipse sections, squarer below the widest line than above it. Heights and stations were scaled from side photographs
   // against the 6.25 m length: the cowl's underside climbs at 45° to the spinner, the back slopes straight to the fin, the belly is nearly flat.
   const top = curve([[-1, 1.322], [-.9, 1.336], [-.5, 1.350], [0, 1.360], [Z0, 1.366], [G0, 1.385], [.60, 1.462], [.75, 1.535], [.95, 1.595], [1.28, 1.630], [1.58, 1.590], [1.9, 1.455], [2.4, 1.335], [3.47, 1.080], [3.97, .985], [4.45, .90]]);
-  const bot = curve([[-1, 1.078], [-.94, .985], [-.83, .865], [-.72, .765], [-.58, .690], [-.4, .640], [-.06, .605], [.5, .560], [1.2, .535], [1.9, .540], [2.7, .590], [3.46, .650], [4.1, .665], [4.45, .705]]);
+  const bot = curve([[-1, 1.078], [-.94, .985], [-.83, .865], [-.72, .765], [-.58, .690], [-.4, .640], [-.06, .596], [.5, .550], [1.2, .532], [1.9, .540], [2.7, .590], [3.46, .650], [4.1, .665], [4.45, .705]]);
   const wid = curve([[-1, .122], [-.97, .185], [-.92, .245], [-.83, .310], [-.7, .362], [-.5, .408], [0, .462], [.45, .505], [.9, .53], [1.6, .53], [2.1, .475], [3.2, .29], [4.1, .125], [4.45, .045]]);
   const mid = curve([[-1, 1.20], [-.8, 1.12], [-.4, 1.02], [.4, .965], [1.9, .94], [3.2, .87], [4.45, .80]]);
   const nT = curve([[-1, 2], [-.8, 2.25], [-.4, 2.7], [.1, 3], [.45, 3.1], [.9, 2.5], [1.9, 2.4], [4.45, 2]]), nB = curve([[-1, 2], [-.8, 2.2], [-.4, 2.8], [0, 3.6], [.6, 4.5], [1.9, 4.2], [3.2, 2.8], [4.45, 2]]);
@@ -16,8 +16,8 @@ function buildAT3() {
   const half = (z, y, off = 0) => { const c = mid(z), h = (y > c ? top(z) - c : c - bot(z)) - off, n = (y > c ? nT : nB)(z); return (wid(z) - off) * pow(max(0, 1 - pow(abs(y - c) / h, n)), 1 / n); };
   const ang = (z, y) => { let a = -H, b = H; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; sec(z, m)[1] < y ? a = m : b = m; } return a; };
   // side view of the canopy: sill is where it leaves the body, rim is the lower edge of the glass inside its white frame
-  const sill = curve([[Z0, 1.40], [.375, 1.31], [.41, 1.20], [.46, 1.11], [.53, 1.045], [.62, 1.015], [.9, 1.010], [1.30, 1.0], [1.40, 1.01], [1.48, 1.05], [Z1, 1.46]]);
-  const rim = curve([[G0, 1.42], [.475, 1.33], [.51, 1.225], [.56, 1.155], [.63, 1.11], [.72, 1.092], [.9, 1.088], [1.28, 1.075], [1.36, 1.085], [1.43, 1.12], [G1, 1.485]]);
+  const sill = curve([[Z0, top(Z0)], [.375, 1.31], [.41, 1.20], [.46, 1.11], [.53, 1.045], [.62, 1.015], [.9, 1.010], [1.30, 1.0], [1.40, 1.01], [1.48, 1.05], [Z1, top(Z1)]]);
+  const rim = curve([[G0, top(G0)], [.475, 1.32], [.51, 1.225], [.56, 1.155], [.63, 1.11], [.72, 1.092], [.9, 1.088], [1.28, 1.075], [1.36, 1.085], [1.43, 1.12], [G1, top(G1)]]);
   const sillA = z => ang(z, sill(z)), rimA = z => z < G0 || z > G1 ? H : ang(z, rim(z));
 
   const PZ = -1, PW = 5.6, PY = .4, PH = 1.2;
@@ -34,30 +34,37 @@ function buildAT3() {
     for (const z of [.35, .8, 1.35, 2.32, 2.93, 3.54]) rivets(z, .42, z, z > 2 ? 1.4 : .98); rivets(0, .985, 4.3, .86); rivets(0, .64, 1.9, .62); rivets(1.95, .64, 4.3, .72);
     c.beginPath(); c.moveTo(X(-.06), Y(.975)); c.lineTo(X(4.2), Y(.845)); c.stroke();        // side skin joint
     c.beginPath(); c.moveTo(X(-.97), Y(1.12)); c.lineTo(X(-.06), Y(1.075)); c.stroke();        // cowl halves
-    for (const z of [-.86, -.67, -.48, -.29, -.1]) { c.fillStyle = '#8b8f94'; c.beginPath(); c.arc(X(z), Y(1.02), 5, 0, 7); c.fill(); c.strokeStyle = '#33363a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(X(z) - 3, Y(1.02) - 3); c.lineTo(X(z) + 3, Y(1.02) + 3); c.stroke(); }
+    for (const z of [-.67, -.48, -.29, -.1]) { c.fillStyle = '#8b8f94'; c.beginPath(); c.arc(X(z), Y(1.02), 5, 0, 7); c.fill(); c.strokeStyle = '#33363a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(X(z) - 3, Y(1.02) - 3); c.lineTo(X(z) + 3, Y(1.02) + 3); c.stroke(); }
     c.fillStyle = BLUE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${.31 * k}px "Arial Narrow",Arial,sans-serif`; c.fillText(REG, X(2.36), Y(1.055));
     c.font = `italic 700 ${.085 * k}px Arial,sans-serif`; c.fillText('AT-3', X(-.40), Y(1.175));
-    if (right) for (const y of [1.055, .905]) { const g = c.createLinearGradient(X(-.30), 0, X(-.09), 0); g.addColorStop(0, '#d5d6d6'); g.addColorStop(1, '#17191b'); c.fillStyle = g; c.beginPath(); c.moveTo(X(-.30), Y(y - .004)); c.lineTo(X(-.09), Y(y + .032)); c.lineTo(X(-.09), Y(y - .034)); c.fill(); }   // two flush scoops, right side only
+    if (right) for (const y of [1.055, .905]) { const g = c.createLinearGradient(X(-.30), 0, X(-.09), 0); g.addColorStop(0, 'rgba(23,25,27,.15)'); g.addColorStop(1, '#17191b'); c.fillStyle = g; c.beginPath(); c.moveTo(X(-.30), Y(y - .004)); c.lineTo(X(-.09), Y(y + .032)); c.lineTo(X(-.09), Y(y - .034)); c.fill(); }   // two flush scoops, right side only
     c.fillStyle = '#9a9da1'; c.beginPath(); c.arc(X(-.02), Y(.93), 8, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(X(-.02), Y(.93), 3, 0, 7); c.fill();
   });
   const gloss = o => new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .1, ...o }), white = gloss({ color: 0xf5f5f2, side: THREE.DoubleSide }), blue = gloss({ color: new THREE.Color(BLUE) });
   const uv = s => (x, y, z) => { const u = (z - PZ) / PW; return [s > 0 ? 1 - u : u, (y - PY) / PH]; };
   const skin = { '-1': gloss({ map: paintSide(false), side: THREE.DoubleSide }), 1: gloss({ map: paintSide(true), side: THREE.DoubleSide }) };
-  // patch of skin between two stations and two angles; zs and as may be functions of the other parameter, e > 1 crowds the stations toward za
-  const patch = (s, za, zb, aa, ab, nz, na, m, off = 0, inner = false, e = 1) => { const g = (f, t) => typeof f == 'function' ? f(t) : f; return mesh(surf((u, v) => { const z = lerp(g(za, v), g(zb, v), pow(u, e)), p = sec(z, lerp(g(aa, z), g(ab, z), v), off); return [s * p[0], p[1], p[2]]; }, nz, na, { flip: (s > 0) != inner, uvf: uv(s) }), m); };
-  const trim = std(0x8f959b, .9), trimDk = std(0x4b4f55, .85), seatM = std(0x2f3a4a, .95), seatIn = std(0x596b82, .95); for (const m of [trim, trimDk]) { m.side = THREE.DoubleSide; m.bumpMap = gSkin; m.bumpScale = .5; } for (const m of [seatM, seatIn]) { m.bumpMap = gCloth; m.bumpScale = .8; }
+  // patch of skin between two stations and two angles; zs and as may be functions of the other parameter, e > 1 crowds the stations toward za, e = 0 toward both ends
+  const both = u => u - .93 * sin(2 * PI * u) / (2 * PI);
+  const patch = (s, za, zb, aa, ab, nz, na, m, off = 0, inner = false, e = 1) => {
+    const g = (f, t) => typeof f == 'function' ? f(t) : f, at2 = (u, v) => { const z = lerp(g(za, v), g(zb, v), e ? pow(u, e) : both(u)); return [z, lerp(g(aa, z), g(ab, z), v)]; };
+    const o = mesh(surf((u, v) => { const p = sec(...at2(u, v), off); return [s * p[0], p[1], p[2]]; }, nz, na, { flip: (s > 0) != inner, uvf: uv(s) }), m), N = o.geometry.attributes.normal, d = .002;
+    // normals from the body itself: where the canopy edge runs along a section, the grid's own two directions are nearly parallel
+    for (let i = 0, k = 0; i <= nz; i++) for (let j = 0; j <= na; j++, k++) { const [z0, t] = at2(i / nz, j / na), z = clamp(z0, -.998, 4.448), n = V(...sec(z, t + d, off)).sub(V(...sec(z, t - d, off))).cross(V(...sec(z + d, t, off)).sub(V(...sec(z - d, t, off)))).normalize(), q = inner ? -1 : 1; N.setXYZ(k, s * n.x * q, n.y * q, n.z * q); }
+    return o;
+  };
+  const trim = std(0x8f959b, .9), trimDk = std(0x4b4f55, .85), felt = std(0x101113, 1, 0, { side: THREE.DoubleSide, envMapIntensity: 0 }), seatM = std(0x2f3a4a, .95), seatIn = std(0x596b82, .95); for (const m of [trim, trimDk]) { m.side = THREE.DoubleSide; m.bumpMap = gSkin; m.bumpScale = .5; } for (const m of [seatM, seatIn]) { m.bumpMap = gCloth; m.bumpScale = .8; }
   const canopy = group(), HY = 1.02, HZ = .02, Cn = at(group(canopy), 0, HY, HZ); canopy.position.set(0, -HY, -HZ); Cn.userData.dyn = canopy.userData.dyn = true; canopy.userData.ctl = 'canopy'; air.add(Cn);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xcfe3ea, transparent: true, opacity: .27, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x9b9a9a, transparent: true, opacity: .30, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   for (const s of [-1, 1]) {
-    air.add(patch(s, -1, -.06, -H, H, 70, 72, skin[s], 0, false, 1.6), patch(s, -.06, Z0, -H, H, 24, 72, skin[s]), patch(s, Z0, Z1, -H, sillA, 100, 50, skin[s], 0, false, 1.5), patch(s, Z1, 4.45, -H, H, 110, 60, skin[s]));
-    cab.add(patch(s, .10, Z0, -H, H, 12, 40, trim, .022, true), patch(s, Z0, Z1, -H, sillA, 80, 40, trim, .022, true, 1.5));
-    canopy.add(patch(s, G0, G1, z => rimA(z) - .015, H, 100, 40, glass, .005, false, 1.5), patch(s, Z0, Z1, sillA, rimA, 140, 12, white, -.001, false, 1.5), patch(s, Z0, Z1, sillA, rimA, 140, 8, trimDk, .014, true, 1.5));
-    const edge = (y, a, b, off) => { const out = []; for (let i = 0; i <= 90; i++) { const z = lerp(a, b, pow(i / 90, 1.5)), p = sec(z, y(z), off); out.push([s * p[0], p[1], z]); } return out; };
+    air.add(patch(s, -1, -.06, -H, H, 70, 72, skin[s], 0, false, 1.6), patch(s, -.06, Z0, -H, H, 24, 72, skin[s]), patch(s, Z0, Z1, -H, sillA, 100, 50, skin[s], 0, false, 0), patch(s, Z1, 4.45, -H, H, 110, 60, skin[s]));
+    cab.add(patch(s, .10, Z0, -H, H, 12, 40, trim, .022, true), patch(s, Z0, Z1, -H, sillA, 80, 40, trim, .022, true, 0));
+    canopy.add(patch(s, G0, G1, z => rimA(z) - .015, H, 100, 40, glass, .005, false, 0), patch(s, Z0, Z1, sillA, rimA, 140, 12, white, -.001, false, 0), patch(s, Z0, Z1, sillA, rimA, 140, 8, trimDk, .014, true, 0));
+    const edge = (y, a, b, off) => { const out = []; for (let i = 0; i <= 90; i++) { const z = lerp(a, b, both(i / 90)), p = sec(z, y(z), off); out.push([s * p[0], p[1], z]); } return out; };
     air.add(mesh(tube(edge(sillA, Z0, Z1, .001), .0035, 180, false, 6), M.rubber)); canopy.add(mesh(tube(edge(rimA, G0, G1, .0005), .003, 180, false, 6), M.rubber));
     cab.add(mesh(tube(edge(z => ang(z, sill(z) - .012), .60, 1.42, .026), .013, 60, false, 8), trimDk));
-    canopy.add(rod([s * .462, HY, HZ + .01], [s * .485, 1.035, .60], .013, white));                                    // hinge arm, hidden under the cowl while closed
-    const vent = [[.70, 1.155], [.885, 1.155], [.885, 1.285], [.745, 1.285], [.70, 1.235], [.70, 1.155]].flatMap(([z, y], i, l) => { const q = l[i + 1]; return q ? [0, .5].map(t => { const zz = lerp(z, q[0], t), p = sec(zz, ang(zz, lerp(y, q[1], t)), .002); return [s * p[0], p[1], zz]; }) : []; });
-    canopy.add(mesh(tube(vent, .003, 60, true, 6), M.plastic));                                                         // clear-view panel
+    canopy.add(rod([s * .462, HY, HZ + .01], [s * .485, 1.035, .60], .011, trimDk));                                    // hinge arm, hidden under the cowl while closed
+    const vent = [[.70, 1.155], [.885, 1.155], [.885, 1.285], [.745, 1.285], [.70, 1.235], [.70, 1.155]].flatMap(([z, y], i, l) => { const q = l[i + 1]; return q ? [0, .1, .2, .3, .4, .5, .6, .7, .8, .9].map(t => { const zz = lerp(z, q[0], t), p = sec(zz, ang(zz, lerp(y, q[1], t)), .002); return [s * p[0], p[1], zz]; }) : []; });
+    canopy.add(mesh(tube(vent, .0025, 200, true, 6), std(0xb4b8bc, .5)));                                                         // clear-view panel
   }
   const arch = (z, off, lo = 0) => { const a = ang(z, lo || 1.02), out = []; for (let i = 0; i <= 40; i++) { const t = lerp(a, PI - a, i / 40), p = sec(z, t > H ? PI - t : t, off); out.push([t > H ? -p[0] : p[0], p[1], z]); } return out; };
   air.add(mesh(ball(.045, 24).scale(1.1, .4, 1.4), white, 0, top(2.06) + .004, 2.06), mesh(ball(.05, 24).scale(.85, 1.9, .9), white, 0, .802, 4.435));
@@ -73,20 +80,20 @@ function buildAT3() {
 
   // ---- chin scoop with the radiator, two small inlets beside the spinner
   {
-    const loop = (z, k = 1) => { const yc = curve([[-.775, .748], [-.6, .700], [-.36, .665], [-.02, .630]])(z), h = curve([[-.775, .062], [-.72, .076], [-.36, .062], [-.02, .050]])(z) * k, w = curve([[-.775, .160], [-.72, .182], [-.4, .190], [-.02, .160]])(z) * k; return a => { const C = cos(a), N = sin(a); return [w * sign(C) * pow(abs(C), .6), yc + h * sign(N) * pow(abs(N), .6), z]; }; };
+    const loop = (z, k = 1) => { const yc = curve([[-.775, .745], [-.6, .700], [-.36, .665], [-.02, .630]])(z), h = curve([[-.775, .062], [-.72, .076], [-.36, .062], [-.02, .050]])(z) * k, w = curve([[-.775, .168], [-.72, .184], [-.4, .190], [-.02, .160]])(z) * k; return a => { const C = cos(a), N = sin(a); return [w * sign(C) * pow(abs(C), .6), yc + h * sign(N) * pow(abs(N), .6), z]; }; };
     const duct = (a, b, k0, k1, m, n) => mesh(surf((u, v) => loop(lerp(a, b, u), lerp(k0, k1, u))(v * 2 * PI), n, 64), m), white2 = gloss({ color: 0xf5f5f2, side: THREE.DoubleSide }), dark2 = M.blackMatte.clone(); dark2.side = THREE.DoubleSide;
     air.add(duct(-.775, -.02, 1, 1, white2, 30), duct(-.775, -.68, .97, .84, dark2, 4), duct(-.02, -.021, 1, 0, dark2, 1));
     const lip = []; for (let i = 0; i < 64; i++) lip.push(loop(-.775, .985)(i / 64 * 2 * PI)); air.add(mesh(tube(lip, .006, 128, true, 8), white));
-    air.add(mesh(rbox(.27, .115, .012, .004), M.alu, 0, .728, -.68)); for (let i = 0; i < 22; i++) air.add(mesh(rbox(.002, .11, .006, .0005), M.darkSteel, -.126 + i * .012, .728, -.689));
+    air.add(mesh(rbox(.28, .115, .012, .004), M.alu, 0, .726, -.68)); for (let i = 0; i < 22; i++) air.add(mesh(rbox(.002, .11, .006, .0005), M.darkSteel, -.126 + i * .012, .726, -.689));
     air.add(mesh(new THREE.CircleGeometry(.122, 40), dark2, 0, WY, -.998));
-    for (const s of [-1, 1]) { const on = (r, a, off) => { const q = sec(-.885 + .042 * r * cos(a), -.50 + .20 * r * sin(a), off); return [s * q[0], q[1], q[2]]; }, ring2 = []; for (let i = 0; i < 40; i++) ring2.push(on(1, i / 40 * 2 * PI, 0)); air.add(mesh(surf((u, v) => on(u, v * 2 * PI, -.0015), 6, 40), dark2), mesh(tube(ring2, .005, 80, true, 8), white)); }
+    for (const s of [-1, 1]) { const on = (r, a, off) => { const q = sec(-.905 + .034 * r * cos(a), -.48 + .20 * r * sin(a), off); return [s * q[0], q[1], q[2]]; }, ring2 = []; for (let i = 0; i < 40; i++) ring2.push(on(1, i / 40 * 2 * PI, 0)); air.add(mesh(surf((u, v) => on(u, v * 2 * PI, -.0015), 6, 40), dark2), mesh(tube(ring2, .005, 80, true, 8), white)); }
   }
   prop = at(group(), 0, WY, -1.06); propBlur = mesh(new THREE.RingGeometry(.11, .865, 64), new THREE.MeshBasicMaterial({ color: 0x33363a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }), 0, WY, -1.062); propBlur.castShadow = false;
   {
     const sp = []; for (let i = 0; i <= 24; i++) { const t = i / 24; sp.push([.119 * pow(sin(t * H), .92), lerp(-.25, .052, t)]); }
     prop.add(mesh(lathe(sp).rotateX(H), white), mesh(cylZ(.119, .010, 48), M.alu, 0, 0, .055), mesh(cylZ(.05, .1), M.darkSteel, 0, 0, .1));
     const btex = canvas(512, 64, (c, W, Hh) => { const X = r => (r - .1) / .765 * W; c.fillStyle = '#9a9ea3'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#c4231c'; c.fillRect(X(.77), 0, W, Hh); c.fillStyle = '#3a3d41'; c.fillRect(0, 0, W, 6); });
-    const blade = bladeGeo(.1, .865, curve([[.1, .062], [.25, .112], [.5, .118], [.75, .092], [.84, .065], [.865, .03]]), curve([[.1, .05], [.25, .026], [.5, .014], [.865, .005]]), curve([[.1, .95], [.3, .66], [.6, .38], [.865, .27]]));
+    const blade = bladeGeo(.1, .865, curve([[.1, .062], [.25, .098], [.5, .102], [.75, .080], [.84, .056], [.865, .03]]), curve([[.1, .05], [.25, .026], [.5, .014], [.865, .005]]), curve([[.1, .95], [.3, .66], [.6, .38], [.865, .27]]));
     for (const k of [0, 1, 2]) { const b = mesh(blade, new THREE.MeshStandardMaterial({ map: btex, roughness: .4, metalness: .1, side: THREE.DoubleSide })); b.rotation.z = k * PI * 2 / 3; prop.add(b); }
     bind('prop', prop); air.add(prop, propBlur);
   }
@@ -103,8 +110,8 @@ function buildAT3() {
   // ---- cabin: floor, bulkheads, side ledges over the wing spar
   const flat = (y, z0, z1, m) => mesh(surf((u, v) => { const z = lerp(z0, z1, u); return [lerp(-1, 1, v) * (half(z, y) - .015), y, z]; }, 30, 2), m);
   const wallAt = (z, y0, y1, m) => mesh(surf((u, v) => { const y = lerp(y0, y1, v); return [lerp(-1, 1, u) * (half(z, y) - .018), y, z]; }, 12, 40), m);
-  cab.add(flat(.565, .11, 1.60, M.carpet), wallAt(.105, .575, 1.33, trimDk), wallAt(1.60, .565, 1.12, trim), flat(1.12, 1.60, 1.92, M.carpet), wallAt(1.915, 1.12, 1.42, trim));
-  for (const s of [-1, 1]) cab.add(mesh(rbox(.08, .135, 1.14, .02), trimDk, s * .415, .632, 1.04), mesh(rbox(.05, .035, .34, .014), M.vinyl, s * .462, .93, 1.12), mesh(rbox(.016, .16, .34, .006), seatM, s * (half(.85, .82) - .034), .82, .80));
+  cab.add(flat(.612, .11, 1.60, M.carpet), wallAt(.105, .575, 1.33, trimDk), wallAt(1.60, .565, 1.12, trim), flat(1.12, 1.60, 1.92, M.carpet), wallAt(1.915, 1.12, 1.42, trim));
+  for (const s of [-1, 1]) cab.add(mesh(rbox(.07, .115, 1.04, .02), trimDk, s * .405, .655, 1.08), mesh(rbox(.05, .035, .34, .014), M.vinyl, s * .462, .93, 1.12), mesh(rbox(.016, .16, .34, .006), seatM, s * (half(.85, .82) - .034), .82, .80));
   { const l = label('BAGGAGE 30 KG MAXIMUM', .012, { fg: '#222' }); at(l, 0, 1.03, 1.592, 0, PI); cab.add(l); }
   for (const s of [-1, 1]) {
     const x = s * .235, seat = at(group(), x, 0, 1.23), back = at(group(), 0, .67, .20, .20);
@@ -113,10 +120,10 @@ function buildAT3() {
     for (const k of [-1, 1]) { seat.add(strap([[k * .10, 1.15, .385], [k * .10, 1.30, .365], [k * .10, 1.31, .295], [k * .095, 1.15, .235], [k * .08, .92, .18], [k * .05, .76, .08]], .045, [0, .3, -1], M.belt), strap([[k * .20, .62, .20], [k * .19, .70, .14], [k * .13, .735, .05], [k * .045, .74, -.02]], .045, [k * .3, 1, 0], M.belt)); }
     seat.add(mesh(rbox(.06, .02, .05, .006), M.chrome, 0, .752, .02)); cab.add(seat);
     for (const k of [-1, 1]) { // pedals
-      const p = at(group(rod([0, 0, 0], [0, .13, -.01], .009, M.steel), mesh(rbox(.075, .085, .012, .005), M.blackMatte, 0, .14, -.006, -.35)), x + k * .062, .575, .20); for (let i = -2; i <= 2; i++) p.add(mesh(rbox(.068, .005, .004, .001), M.alu, 0, .142 + i * .015, .003 - i * .0055, -.35)); cab.add(p); bind('rudder', p, v => { p.position.z = .20 + k * -v * .045; });
+      const p = at(group(rod([0, 0, 0], [0, .13, -.01], .009, M.steel), mesh(rbox(.075, .085, .012, .005), M.blackMatte, 0, .14, -.006, -.35)), x + k * .062, .615, .20); for (let i = -2; i <= 2; i++) p.add(mesh(rbox(.068, .005, .004, .001), M.alu, 0, .142 + i * .015, .003 - i * .0055, -.35)); cab.add(p); bind('rudder', p, v => { p.position.z = .20 + k * -v * .045; });
     }
     const st = at(group(rod([0, 0, 0], [0, .16, -.02], .011, M.steel), rod([0, .16, -.02], [0, .31, .02], .011, M.steel), mesh(rbox(.034, .115, .036, .014), M.black, 0, .365, .028, .12), mesh(rbox(.036, .02, .038, .008), M.redPlastic, 0, .43, .036, .12), mesh(cylZ(.006, .008), M.redPlastic, 0, .405, .010)), x, .60, .80);   // stick
-    for (let i = 0; i < 4; i++) st.add(mesh(rbox(.036, .003, .038, .001), M.blackMatte, 0, .33 + i * .02, .0235 + i * .0022, .12)); yokes.add(st); cab.add(mesh(lathe([[.05, 0], [.045, .02], [.02, .05], [.012, .06]], 24), M.rubber, x, .567, .80));
+    for (let i = 0; i < 4; i++) st.add(mesh(rbox(.036, .003, .038, .001), M.blackMatte, 0, .33 + i * .02, .0235 + i * .0022, .12)); yokes.add(st); cab.add(mesh(lathe([[.05, 0], [.045, .02], [.02, .05], [.012, .06]], 24), M.rubber, x, .610, .80));
     bind('roll', st, () => { st.rotation.z = -S.roll * .30; }); (parts.pitch ??= { objs: [], poses: [] }).poses.push(v => { st.rotation.x = .24 * v; });
   }
   cab.add(yokes); parts.pitch.objs = parts.roll.objs;
@@ -135,9 +142,9 @@ function buildAT3() {
   const DY = .075; P = at(group(), 0, DY, PF); cab.add(P);   // everything on the panel is laid out in P, DY above its drawing height
   {
     const b = [], lo = .868; for (let i = 0; i <= 50; i++) { const p = arch(PF, .030, lo + DY)[Math.round(i * .8)]; b.push([p[0], p[1] - DY]); } P.add(mesh(extrude(poly(b), .008, .0015).translate(0, 0, -.0105), std(0x6b7076, .75)));
-    P.add(mesh(surf((u, v) => { const a = ang(PF, .99 + DY), t = lerp(a, PI - a, v), p = sec(PF, t > H ? PI - t : t, .024); return [t > H ? -p[0] : p[0], p[1] - DY, lerp(-.05, .07, u)]; }, 6, 50), M.blackMatte), mesh(tube(arch(PF, .030, .99 + DY).map(p => [p[0], p[1] - DY, .07]), .0115, 90, false, 10), M.rubber), mesh(rbox(.72, .22, .14, .02), M.blackMatte, 0, 1.06, -.085));
+    P.add(mesh(surf((u, v) => { const a = ang(PF, .99 + DY), t = lerp(a, PI - a, v), p = sec(PF, t > H ? PI - t : t, .024); return [t > H ? -p[0] : p[0], p[1] - DY, lerp(-.05, .07, u)]; }, 6, 50), felt), mesh(tube(arch(PF, .030, .99 + DY).map(p => [p[0], p[1] - DY, .07]), .0115, 90, false, 10), M.rubber), mesh(rbox(.72, .22, .14, .02), M.blackMatte, 0, 1.06, -.085));
   }
-  for (const s of [-1, 1]) cab.add(patch(s, .20, Z0, z => ang(z, .90), H, 8, 50, M.blackMatte, .010, true), patch(s, Z0, .47, z => ang(z, .90), sillA, 40, 50, M.blackMatte, .010, true, 1.5));   // dark deck between panel and windshield
+  for (const s of [-1, 1]) cab.add(patch(s, .11, Z0, z => ang(z, .90), H, 8, 50, felt, .010, true), patch(s, Z0, .47, z => ang(z, .90), sillA, 40, 50, felt, .010, true, 1.5));   // dark deck between panel and windshield
   const strip = (y0, y1) => P.add(mesh(extrude(rrect(.90, y1 - y0, .012), .003, .001).translate(0, (y0 + y1) / 2, -.0035), std(0x575c62, .8))); strip(.880, .992);
   for (const x of [-.27, -.135, 0, .135, .27]) P.add(mesh(ring(.0155, .003, 28), M.black, x, 1.196, .004), mesh(cylZ(.0145, .003, 24), M.blackMatte, x, 1.196, .002), mesh(rbox(.028, .003, .006, .001), M.plastic, x, 1.196, .005), mesh(rbox(.028, .003, .006, .001), M.plastic, x, 1.203, .005), mesh(rbox(.028, .003, .006, .001), M.plastic, x, 1.189, .005));
   const Y1 = 1.127, Y2 = 1.037, R0 = .0375, SPEEDS = [39, 85, 49, 109, 123];
@@ -177,7 +184,7 @@ function buildAT3() {
 
   return model('at3', {
     eye: [.2, 1.43, 1.1], fill: [0, 1.45, 1.25], chase: [[0, 2.9, 11], [0, 1.15, 1.5]], centre: [0, 1.0, 1.4], yokeName: 'sticks',
-    solid: [[-.55, .55, -1.33, 2.3], [-.3, .3, 2.3, 4.95], [-1.25, 1.25, 3.9, 4.8], [-3.82, 3.82, .5, 1.85], [-.88, .88, -1.14, -.98]],
+    solid: [[-.55, .55, -1.33, 2.3], [-.3, .3, 2.3, 4.95], [-1.3, 1.3, 3.9, 4.8], [-3.82, 3.82, .42, 1.78], [-.88, .88, -1.14, -.98]],
     pose(p) {
       const r = p.roll; stab.turn(-(p.pitch > 0 ? 12 : 10) * p.pitch * RD); for (const t of tabs) t.turn((8 * p.trim - 10 * p.pitch) * RD);
       ail.R.turn(-r * (r > 0 ? 20 : 15) * RD); ail.L.turn(r * (r < 0 ? 20 : 15) * RD); rudder.turn(p.rudder * 30 * RD); nose.rotation.y = -p.rudder * 10 * RD; for (const f of flaps) f.turn(S.flapPos * RD);

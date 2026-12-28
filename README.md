@@ -19,7 +19,7 @@ Then go to http://localhost:8152/
 | Arrows | Pitch and bank |
 | W, S | Power |
 | A, D | Rudder and ground steering |
-| F, Shift F | Flaps, or use the flap buttons |
+| F, Shift F | Flaps down, flaps up |
 | T, G | Trim |
 | B or Space | Brakes |
 | C | Next camera |

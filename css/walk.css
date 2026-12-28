@@ -1,5 +1,4 @@
-body.walking :is(#hud,#coach,#pad,#map,#stallWarn,#rpmBox),body.walking.flying #flapBar{display:none}   /* parked, the flap buttons stay: you can watch the flaps move */
-@media(pointer:coarse){body.walking #flapBar{display:none}}
+body.walking :is(#hud,#coach,#pad,#map,#stallWarn,#rpmBox){display:none}
 header #walkBtn:disabled{opacity:.55;cursor:not-allowed}
 #walkHint{position:absolute;left:16px;top:68px;width:min(400px,100% - 32px);background:var(--bg);border-radius:6px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center}
 #walkHint p{margin:0;flex:1}#walkHint button{flex:none;background:var(--red);color:#fff;font-weight:500}

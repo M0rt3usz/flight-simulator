@@ -73,6 +73,7 @@ function place() {
 }
 function fly(inside, p, a, f) {
   Walk.stop();
+  if (inside) for (const id of ['cowl', 'oilDoor']) if (parts[id] && S[id]) { setCtl(id, 0); dirty = true; }   // nobody climbs in with the engine cover open
   const from = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
   p = V(...p); a = V(...a); C.in = inside; f = inside ? fovFor(f) : 40;
   if (inside) lookFrom(p, a); else { p.sub(a).multiplyScalar(clamp(1.45 / aspect(), 1, 2.6)).add(a); orbitFrom(p, a); }

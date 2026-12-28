@@ -6,11 +6,6 @@ body.flying #card,body.flying #rpmBox{display:none}
 #coach{position:absolute;left:16px;top:68px;width:min(380px,100% - 32px);background:var(--bg);border-radius:6px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 #coach p{margin:0;flex:1 1 100%}#coach button{background:var(--on);font-weight:500}
 #map{position:absolute;right:16px;bottom:16px;width:200px;height:200px;border-radius:6px;inset:auto 16px 16px auto;border:3px solid var(--bg);background:#7c8a4c}
-#flapBar{position:absolute;right:16px;bottom:92px;background:var(--bg);border-radius:6px;padding:6px 8px 8px;width:232px}
-#flapNow{font:600 20px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}#flapNote{display:block;font-size:14px;color:var(--soft)}#flapNote:empty{display:none}
-#flapBar div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:3px}#flapBar button{padding:0;background:var(--on);font-weight:600}
-#flapBar [aria-pressed=true]{background:var(--red);color:#fff}#flapBar.moving [aria-pressed=true]{background:var(--on);color:var(--ink);box-shadow:inset 0 0 0 3px var(--red)}
-body.flying #flapBar{bottom:228px}
 #fdlg{border:0;border-radius:8px;padding:20px 22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--bg);color:var(--ink)}
 #fdlg::backdrop{background:rgba(28,14,14,.5)}
 #fdlg h2{font:600 28px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 8px}#fdlg p{margin:4px 0 12px;color:var(--soft)}
@@ -35,11 +30,4 @@ body.touch #map{width:120px;height:120px;inset:122px 8px auto auto}
 @media(max-width:600px){#yokesBtn{display:none}header button{padding:0 9px}}
 @media(max-width:480px){header button{padding:0 5px;font-size:14px}h1{font-size:19px}}
 @media(max-height:480px){#map{width:120px;height:120px}}
-/* flap buttons: above the map, under the rpm box on small screens, above the touch controls */
-@media(max-width:1000px){body:not(.flying) #flapBar{bottom:auto;top:146px}body.flying #flapBar{bottom:304px}}
-@media(max-width:600px){body:not(.flying) #flapBar{top:138px;right:8px}}
-@media(max-height:480px){body.flying #flapBar{bottom:148px}}
-@media(max-width:1000px) and (max-height:480px){body:not(.flying) #flapBar{top:70px;right:112px}body.flying #flapBar{bottom:224px}}
-body.touch.flying #flapBar{right:auto;left:50%;transform:translateX(-50%);bottom:166px;padding:4px 6px 6px;width:224px}
-@media(max-width:480px){body.touch.flying #flapBar{left:8px;transform:none}}
-@media(max-height:480px){body.touch.flying #flapBar{bottom:62px;width:282px;display:grid;grid-template-columns:82px 1fr;align-items:center;padding:4px 6px}body.touch.flying #flapBar div{margin:0}body.touch.flying #flapNote{grid-column:1/-1}body.touch.flying #flapNow{font-size:18px}body.touch #map{right:72px}}
+@media(max-height:480px){body.touch #map{right:72px}}

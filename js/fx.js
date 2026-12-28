@@ -53,6 +53,7 @@ const Fx = (() => {
 
   const eye = new THREE.Matrix4(), M = new THREE.Matrix4();
   function draw(inside, dt) {
+    if (!A) return;                                                   // a hidden page has no size yet
     if (renderer.shadowMap.needsUpdate) { renderer.setRenderTarget(null); renderer.autoClear = false; renderer.render(scene, nobody); }
     const near = inside ? .4 : clamp(cam.position.length() * .05, .06, .5);
     renderer.setRenderTarget(A); layer(0, near, 4e4, true);

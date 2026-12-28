@@ -2,7 +2,7 @@
 const FlightUI = (() => {
   const $ = id => document.getElementById(id), el = (tag, id, html = '', attr = {}) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; for (const k in attr) e.setAttribute(k, attr[k]); return e; };
   const ui = { mode: 'explore', paused: false, init, update };
-  let api, dlg, flight = null, stepNo = 0, coachText = '', touches = 0, worst = null, landT = 0, shownEnd = false, mapOn = true, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false, barFor = '', noteT = 0;
+  let api, dlg, flight = null, stepNo = 0, coachText = '', touches = 0, worst = null, landT = 0, shownEnd = false, mapOn = true, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false;
   const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {};
   const WIND = { calm: [0, 0, 0], breezy: [4, 2, .25], gusty: [7, 5, .7] }; let wind = 'calm';
 
@@ -42,13 +42,7 @@ const FlightUI = (() => {
     api = a; const stage = $('stage'), b = el('button', 'flyBtn', 'Fly', { 'aria-haspopup': 'dialog' }); $('night').before(b); b.onclick = menu;
     stage.append(el('div', 'hud', [['ias', 'kt airspeed'], ['alt', 'ft altitude'], ['hd', 'heading'], ['vs', 'ft/min'], ['pw', 'rpm', 1], ['fl', 'flaps', 1], ['tr', 'trim', 1]].map(([k, t, x]) => `<div${x ? ' class="x"' : ''}><b data-k="${k}"></b>${t}</div>`).join('')),
       el('div', 'stallWarn', 'Stall: lower the nose', { role: 'alert' }), el('section', 'coach', '<p aria-live="polite"></p><button data-a="show">Show me</button><button data-a="ahead">Look ahead</button>', { 'aria-label': 'Flying instructor' }), el('canvas', 'map', '', { role: 'img', 'aria-label': 'Map, north up' }));
-    const bar = el('div', 'flapBar', '<b id="flapNow"></b><div></div><span id="flapNote" role="status"></span>', { role: 'group', 'aria-label': 'Wing flaps' }); stage.append(bar);
-    bar.onclick = e => {
-      const n = e.target.dataset.n, cb = Plane.now.flapBus; if (n == null) return;
-      if (cb && !bus(cb)) { note(S.batt ? 'Flap breaker pushed back in' : 'Battery switched on for the flap motor'); S.batt = S[cb] = 1; }
-      flap(+n);
-    };
-    $('plane').onchange = e => { pick = e.target.value; if (ui.mode == 'fly') begin(flight); else { apply(); api.start('explore'); } };
+    $('plane').onchange = e => { pick = e.target.value; if (ui.mode == 'fly') begin(flight); else { apply(); api.start('explore'); e.target.blur(); } };
     $('map').width = $('map').height = 400;
     if (touch) { document.body.classList.add('touch'); mapOn = false; stage.append(buildPad()); }
     dlg = el('dialog', 'fdlg', '', { 'aria-labelledby': 'fdT' }); document.body.append(dlg);
@@ -58,17 +52,9 @@ const FlightUI = (() => {
     $('coach').onclick = e => { const k = e.target.dataset.a; if (k == 'show') { const n = todo(); const id = S.running ? 'pbrk' : n?.[1]; if (id) { focusCtl(id); show(id); } } else if (k == 'ahead') cam(0); };
     addEventListener('keydown', key); addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden && ui.mode == 'fly' && !dlg.open) pause(); });
-    pick = Plane.now.id; visible(); flapBar(0);
+    pick = Plane.now.id; visible();
   }
   const apply = () => { if (pick != Plane.now.id) api.use(pick); };
-  const note = t => { $('flapNote').textContent = t; noteT = 5; };
-  function flapBar(dt) {
-    const p = Plane.now, bar = $('flapBar');
-    if (barFor != p.id) { barFor = p.id; $('plane').value = p.id; bar.children[1].innerHTML = p.flaps.map((d, i) => `<button data-n="${i}" aria-label="Flaps ${d ? d + ' degrees' : 'up'}">${d ? d + '°' : 'Up'}</button>`).join(''); note(''); }
-    text($('flapNow'), S.flapPos < .5 ? 'Flaps up' : `Flaps ${Math.round(S.flapPos)}°`); bar.classList.toggle('moving', abs(p.flaps[S.flaps] - S.flapPos) > .5);
-    [...bar.children[1].children].forEach((b, i) => { const v = String(i == S.flaps); if (b.getAttribute('aria-pressed') != v) b.setAttribute('aria-pressed', v); });
-    if (noteT > 0 && (noteT -= dt) <= 0) $('flapNote').textContent = '';
-  }
   function setWind() { const [x, z, t] = WIND[wind]; F.wind = { x: -x, y: 0, z }; F.turbulence = t; }   // mostly down the runway, a little across
   function visible() { const f = ui.mode == 'fly'; document.body.classList.toggle('flying', f); $('hud').hidden = $('coach').hidden = !f; $('stallWarn').hidden = true; $('map').hidden = !f || !mapOn; if ($('pad')) $('pad').hidden = !f; $('flyBtn').textContent = f ? 'Menu' : 'Fly'; }
   function open(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); ui.paused = ui.mode == 'fly'; down.clear(); (dlg.querySelector('.main') || dlg.querySelector('button')).focus(); }
@@ -84,7 +70,7 @@ const FlightUI = (() => {
       <fieldset><legend>Wind</legend>${Object.keys(WIND).map(w => `<label><input type="radio" name="wind" value="${w}"${w == wind ? ' checked' : ''}>${w[0].toUpperCase() + w.slice(1)}</label>`).join('')}</fieldset>${acts([['close', fly ? 'Keep flying' : 'Close'], ['help', 'Controls help'], ...(fly ? [['explore', 'Explore the parked airplane']] : [])])}`);
   }
   function help() {
-    open(`<h2 id="fdT">Controls</h2><dl>${(touch ? [['Stick', 'Pull down to raise the nose, push sideways to bank'], ['Power', 'Slide up for more'], ['L and R', 'Rudder, and steering on the ground'], ['Trim', 'Takes the pressure off the stick']] : [['Down and up arrow', 'Nose up and nose down'], ['Left and right arrow', 'Bank'], ['W and S', 'More and less power'], ['A and D', 'Rudder, and steering on the ground'], ['F and Shift F', 'Flaps down and up'], ['T and G', 'Trim nose up and nose down'], ['B or Space', 'Brakes'], ['C', 'Next camera: cockpit, chase, tower, free'], ['M', 'Map'], ['P', 'Pause'], ['R', 'Start this flight again'], ['H', 'This help']]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p>Leave the rudder alone and it keeps you mostly straight. You can also drag the ${words().stick} and work every switch with the mouse. A gamepad works too.</p>${acts([['close', ui.mode == 'fly' ? 'Keep flying' : 'Close'], ['menu', 'Choose a flight']])}`);
+    open(`<h2 id="fdT">Controls</h2><dl>${(touch ? [['Stick', 'Pull down to raise the nose, push sideways to bank'], ['Power', 'Slide up for more'], ['L and R', 'Rudder, and steering on the ground'], ['Trim', 'Takes the pressure off the stick'], ['Flaps', 'Tap the flap switch or lever in the cockpit']] : [['Down and up arrow', 'Nose up and nose down'], ['Left and right arrow', 'Bank'], ['W and S', 'More and less power'], ['A and D', 'Rudder, and steering on the ground'], ['F and Shift F', 'Flaps down and up'], ['T and G', 'Trim nose up and nose down'], ['B or Space', 'Brakes'], ['C', 'Next camera: cockpit, chase, tower, free'], ['M', 'Map'], ['P', 'Pause'], ['R', 'Start this flight again'], ['H', 'This help']]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p>Leave the rudder alone and it keeps you mostly straight. You can also drag the ${words().stick} and work every switch with the mouse. A gamepad works too.</p>${acts([['close', ui.mode == 'fly' ? 'Keep flying' : 'Close'], ['menu', 'Choose a flight']])}`);
   }
   const pause = () => open(`<h2 id="fdT">Paused</h2>${acts([['close', 'Keep flying'], ['again', 'Start this flight again'], ['menu', 'Choose a flight'], ['help', 'Controls help']])}`);
   function begin(f) {
@@ -96,7 +82,12 @@ const FlightUI = (() => {
   const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Comma', 'Period', 'KeyW', 'KeyS', 'PageUp', 'PageDown', 'KeyT', 'KeyG', 'KeyB', 'Space']);
   const TAP = { KeyF: e => flap(S.flaps + (e.shiftKey ? -1 : 1)), KeyP: () => pause(), KeyC: () => cam(camNo + 1), KeyR: () => begin(flight), KeyH: () => help(), KeyM: () => { mapOn = !mapOn; visible(); } };
   function key(e) {
-    if (ui.mode != 'fly' || Walk.on || dlg.open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (dlg.open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (ui.mode != 'fly') {   // parked, F works too, and switches on what the flap motor needs
+      if (e.code == 'KeyF' && !e.repeat) { const cb = Plane.now.flapBus; if (cb && !bus(cb)) S.batt = S[cb] = 1; TAP.KeyF(e); e.preventDefault(); }
+      return;
+    }
+    if (Walk.on) return;
     if (e.code == 'Space' && e.target.tagName == 'BUTTON') return;
     if (HOLD.has(e.code)) { down.add(e.code); e.preventDefault(); } else if (TAP[e.code] && !e.repeat) { TAP[e.code](e); e.preventDefault(); }
   }
@@ -171,7 +162,8 @@ const FlightUI = (() => {
   }
 
   function update(dt) {
-    flapBar(dt); if (ui.mode != 'fly' || ui.paused || Walk.on) return;
+    if ($('plane').value != Plane.now.id) $('plane').value = Plane.now.id;
+    if (ui.mode != 'fly' || ui.paused || Walk.on) return;
     input(dt); if ((slow += dt) < .1) return; slow = 0;
     readout(); coach(); landing(); if ((trackT += .1) > 1) { trackT = 0; track.push([F.pos.x, F.pos.z]); if (track.length > 1200) track.shift(); } drawMap();
     if (F.crashed && !dlg.open) open(`<h2 id="fdT">Crashed</h2><p>${F.crashed}</p>${acts([['again', 'Try again'], ['menu', 'Choose a flight'], ['explore', 'Back to the parked airplane']])}`);
