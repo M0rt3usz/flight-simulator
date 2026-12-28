@@ -1,5 +1,6 @@
 // Paste into the page console, once for each airplane: flies to every control and checks that a real pointer click at its centre reaches it.
 (async () => {
+  document.querySelector('#fdlg').close(); await new Promise(r => setTimeout(r, 100));   // the start menu
   const bad = [], all = CONTROLS.filter(c => has(c));
   for (const c of all) {
     if (c.id == 'pitch') continue; // shares the yoke with roll

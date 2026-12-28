@@ -236,7 +236,8 @@ function step(dt) {
 
   if (!flapBus || bus(flapBus)) {
     const d = flaps[S.flaps] - S.flapPos;
-    S.flapPos += Math.sign(d) * Math.min(Math.abs(d), dt * flapRate);
+    S.flapV = d ? Math.min((S.flapV || 0) + dt * flapRate * 3, flapRate * Math.min(1, .25 + Math.abs(d) / flapRate * 3)) : 0;   // gathers speed, then slows into the stop
+    S.flapPos += Math.sign(d) * Math.min(Math.abs(d), dt * S.flapV);
   }
 }
 

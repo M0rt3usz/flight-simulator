@@ -41,8 +41,7 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
     for (const [a, b, c0] of s < 0 ? [[.72, WIN[0], 0], [WIN[0], WIN[1], .10], [WIN[1], RIB, 0]] : [[.72, RIB, 0]]) w.add(foil(span(a, b), c0, .74, wmat, { ...WO, ns: 30, nc: 64 }));
     w.add(foil(span(.40, .555), .74, 1, wmat, WO), foil(span(3.535, RIB), .74, 1, wmat, WO));
     const move = (a, b, c, dy) => { const p = wingAt(a), q = wingAt(b); return hinge(foil(span(a, b), .745, 1, wmat, { ...WO, ns: 60 }), [a, p.p[1] + dy, LE + c * CH], [b - a, q.p[1] - p.p[1], 0]); };
-    const f = move(.565, SPLIT - .012, .76, -.045), a = move(SPLIT + .012, 3.525, .77, .015); w.add(f, a); flaps.push(f); ail[side] = a;
-    for (const x of [.8, 1.5, 2.2]) w.add(mesh(rbox(.012, .05, .12, .004), white, x, lower(x, .74) - .012, LE + .90));
+    const { fixed, f } = slotFlap(.565, SPLIT - .012, wingAt, wmat, wmat, { ...WO, lip: .815, aft: .045, down: .026, full: 40, arms: [.8, 1.5, 2.2] }), a = move(SPLIT + .012, 3.525, .77, .015); w.add(fixed, f, a); flaps.push(f); ail[side] = a;
     for (const x of [2.5, 2.97, 3.44]) w.add(mesh(rbox(.01, .025, .07, .003), M.alu, x, lower(x, .76) - .008, LE + .94));
     // tip with its lamps in one small housing on the end face
     const T = tip(wingAt(RIB), RIB, .045, .215, DIH, blue2); w.add(T.g, mesh(ball(1).scale(.020, .026, .085), white, ...T.pt(1, .40, 0)));

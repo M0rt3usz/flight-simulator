@@ -1,0 +1,74 @@
+/* The 3D view fills the page. Everything else is a small dark overlay on it, and in flight most of it goes away by itself. */
+:root{color-scheme:dark;--bg:rgba(15,19,25,.84);--thin:rgba(15,19,25,.46);--ink:#fff;--soft:#b9c2cd;--line:rgba(255,255,255,.14);--on:rgba(255,255,255,.1);--red:#d8323a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;overflow:hidden;background:#b9cbd6;color:var(--ink);font:15px/1.35 Barlow,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;border-radius:6px;padding:0 10px;min-height:36px}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}h2,h3,legend,b{font-weight:600}
+#stage{position:absolute;inset:0;overflow:hidden}canvas{display:block;touch-action:none;position:absolute;inset:0}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#10151b;font-size:17px;z-index:9}
+
+/* corner icons */
+#bar{position:absolute;top:8px;right:8px;display:flex;gap:2px;transition:opacity .3s;z-index:3}
+#bar button{width:40px;height:40px;padding:9px;opacity:.75}#bar button:is(:hover,:focus-visible,[aria-expanded=true]){opacity:1;background:var(--thin)}
+#bar svg{display:block;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
+body.flying.idle #bar:not(:focus-within){opacity:0}body.flying.idle canvas{cursor:none!important}
+
+/* views */
+#viewBox{position:fixed;inset:52px 8px auto auto;margin:0;border:0;padding:6px;width:190px;max-height:calc(100dvh - 60px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:8px}
+#viewBox button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;text-align:left}#viewBox button:hover{background:var(--on)}
+#viewBox button[aria-pressed=true]{background:#fff;color:#10151b}#viewBox button:disabled{opacity:.45;cursor:not-allowed}#viewBox kbd{font:inherit;font-size:13px;opacity:.6}
+#views+*{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 6px 6px}
+
+/* captions: lessons, hints and warnings share the top of the picture */
+#coach,#hint,#stallWarn{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:max-content;max-width:min(520px,100% - 292px);background:var(--thin);border-radius:8px;padding:6px 12px;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:opacity .6s}
+#coach p{margin:0}#coach button{text-decoration:underline;text-underline-offset:3px;min-height:28px}#coach.gone{opacity:0;pointer-events:none}
+#hint{pointer-events:none}#stallWarn{top:76px;background:var(--red);font-weight:600}
+/* flight readout */
+#hud{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:14px;background:var(--thin);border-radius:8px;padding:3px 14px;white-space:nowrap;font-size:13px;color:#e3e8ee;pointer-events:none}
+#hud b{font-size:19px;color:#fff;font-variant-numeric:tabular-nums;margin-right:3px}
+#map{position:absolute;inset:auto 10px 10px auto;width:150px;height:150px;border-radius:50%;opacity:.85;pointer-events:none}
+
+/* a control under the mouse, and the one last used */
+#tip{position:absolute;pointer-events:none;background:var(--bg);border-radius:6px;padding:3px 8px;font-size:14px;max-width:240px}#tipVal{margin-left:8px;color:var(--soft)}#tipVal:empty{display:none}
+#card{position:absolute;left:10px;bottom:10px;width:max-content;max-width:min(340px,100% - 20px);background:var(--bg);border-radius:8px;padding:6px 6px 6px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;transition:opacity .4s}
+#card.gone{opacity:0;pointer-events:none}#cName{font-weight:600}#cVal{color:var(--soft);margin-right:auto}#card button{min-width:36px;background:var(--on)}#cInfo{flex:1 0 100%;margin:2px 6px 2px 0;color:var(--soft);font-size:14px}#cInfo:empty{display:none}
+
+/* checklist and list of controls */
+#side{position:absolute;inset:52px 8px 8px auto;width:min(300px,100% - 16px);background:var(--bg);border-radius:8px;overflow:auto;display:none;z-index:2;scrollbar-width:thin}body.open #side{display:block}
+[role=tablist]{display:flex;position:sticky;top:0;background:#151a21;z-index:1}[role=tab]{flex:1;border-radius:0;color:var(--soft);border-bottom:2px solid transparent}[role=tab][aria-selected=true]{color:#fff;border-color:#fff}
+.pane{padding:8px 10px 12px}.pane p{margin:4px 2px 8px;color:var(--soft);font-size:14px}
+#steps{list-style:none;margin:0;padding:0}#steps button{width:100%;text-align:left;display:flex;align-items:center;gap:10px;min-height:32px;padding:0 4px}#steps button:hover,.nm:hover{background:var(--on)}
+#steps button::before{content:"";width:12px;height:12px;flex:none;border:2px solid var(--soft);border-radius:50%}#steps .ok button{color:var(--soft)}#steps .ok button::before{background:#fff;border-color:#fff}
+#find{width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:transparent}h3{font-size:14px;color:var(--soft);margin:14px 4px 2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px 32px;align-items:center;gap:2px}.row .nm{text-align:left;padding:4px;min-height:32px;line-height:1.2}.row output{font-size:13px;color:var(--soft);text-align:right;padding-right:4px}.row [data-d]{background:var(--on);padding:0;min-height:30px}.row .one{grid-column:3/5}
+
+/* menu and messages */
+#fdlg{border:0;border-radius:10px;padding:16px;width:min(360px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--bg);color:var(--ink);scrollbar-width:thin}#fdlg::backdrop{background:rgba(0,0,0,.25)}
+#fdlg h2{font-size:20px;line-height:1.1;margin:0 0 10px;outline:0}#fdlg p{margin:4px 0 10px;color:var(--soft)}
+#fdlg.start{position:fixed;inset:12px auto auto 12px;margin:0;width:330px}#fdlg.start::backdrop{background:none}
+#fdlg fieldset{border:0;padding:0;margin:0 0 6px;display:flex;gap:2px;background:var(--on);border-radius:8px;padding:2px}#fdlg legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#fdlg label{flex:1 1 auto;display:grid;place-items:center;min-height:34px;padding:0 6px;border-radius:6px;cursor:pointer;color:var(--soft);text-align:center;position:relative}#fdlg label:hover{color:#fff}#fdlg label:has(:checked){background:#fff;color:#10151b}#fdlg label:has(:focus-visible){outline:2px solid #fff;outline-offset:1px}
+#fdlg input{position:absolute;opacity:0;pointer-events:none}#fdlg .planes label{font-weight:600;font-size:17px;min-height:42px}
+#fdlg .opts{background:none;padding:0;flex-wrap:wrap;gap:4px;margin:8px 0 0}#fdlg .opts label{flex:0 1 auto;background:var(--on);min-height:32px;padding:0 10px;font-size:14px}#fdlg .opts label:has(:checked){background:rgba(255,255,255,.88)}
+#fdlg .go{display:block;width:100%;text-align:left;padding:5px 10px;min-height:0;line-height:1.25}#fdlg .go b{display:block}#fdlg .go span{color:var(--soft);font-size:13px}#fdlg .go:is(:hover,:focus-visible){background:var(--on)}
+#fdlg .list{margin:8px -6px;padding:6px 0;border-block:1px solid var(--line)}#fdlg .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#fdlg .acts button{background:var(--on)}#fdlg .acts .main{background:var(--red)}
+#fdlg dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:14px}#fdlg dt{font-weight:600}#fdlg dd{margin:0;color:var(--soft)}
+
+/* what is in the way when: menu open, on foot, free camera, screen cleared */
+body.start :is(#bar,#side,#card,#tip,#hud,#coach,#hint,#pad,#map,#stallWarn),body.walking :is(#hud,#coach,#pad,#map,#stallWarn),body.free :is(#card,#coach,#map,#pad),body.flying #card,body.noinfo #card,body.notips #coach,body.clear :is(#bar,#hud,#coach,#hint,#map,#card,#tip){display:none}
+
+/* touch */
+#pad{position:absolute;inset:auto 10px 10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}#pad>*{pointer-events:auto;touch-action:none}
+#stick,#walkStick{width:112px;height:112px;border-radius:50%;background:rgba(15,19,25,.22);border:1.5px solid rgba(255,255,255,.5);position:relative;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#stick i,#walkStick i{position:absolute;left:34px;top:34px;width:41px;height:41px;border-radius:50%;background:rgba(255,255,255,.75);pointer-events:none}
+#walkStick{display:none;position:absolute;right:12px;bottom:12px}body:is(.walking,.free) #walkStick{display:block}
+#keys{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:160px}#keys button{min-width:48px;min-height:44px;padding:0 6px;font-size:13px;background:rgba(15,19,25,.55)}#keys button:active{background:rgba(255,255,255,.5)}
+#thr{width:46px;height:132px;background:rgba(15,19,25,.22);border:1.5px solid rgba(255,255,255,.5);border-radius:10px;position:relative;flex:none}#thr i{position:absolute;inset:auto 3px 3px;height:30px;border-radius:7px;background:rgba(255,255,255,.75);color:#10151b;font:600 12px/30px Barlow,sans-serif;text-align:center}
+body.touch :is(#bar button){width:44px;height:44px;padding:11px}body.touch.flying.idle #bar{opacity:.55!important}body.touch :is(#viewBox button,#steps button,.row .nm,.row [data-d]){min-height:44px}body.touch #fdlg :is(label,.go){min-height:44px}
+body.touch #hud{bottom:auto;top:8px;left:8px;transform:none;gap:9px;padding:3px 10px;font-size:12px}body.touch #hud b{font-size:16px}
+body.touch :is(#coach,#hint){top:54px;max-width:calc(100% - 20px);font-size:14px}body.touch #stallWarn{top:112px}body.touch #map{width:110px;height:110px;inset:56px 10px auto auto}
+body.touch.walking #card{max-width:calc(100% - 146px)}
+@media(max-width:600px){:is(#coach,#hint){top:54px;max-width:calc(100% - 20px)}#hud .u{display:none}}
+@media(max-width:600px) and (orientation:portrait){#fdlg.start{inset:auto 8px 8px;width:auto;max-width:none;max-height:66dvh}#side{top:auto;height:55%}}
+@media(max-height:480px){body.touch :is(#coach,#hint){top:46px;max-width:min(440px,100% - 40px)}#keys{flex-wrap:nowrap;max-width:none}#fdlg{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

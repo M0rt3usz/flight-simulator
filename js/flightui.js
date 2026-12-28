@@ -1,15 +1,15 @@
 // Flying interface: start menu, keyboard, touch and gamepad input, readout, map, coaching and landing results.
 const FlightUI = (() => {
   const $ = id => document.getElementById(id), el = (tag, id, html = '', attr = {}) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; for (const k in attr) e.setAttribute(k, attr[k]); return e; };
-  const ui = { mode: 'explore', paused: false, init, update };
-  let api, dlg, flight = null, stepNo = 0, coachText = '', touches = 0, worst = null, landT = 0, shownEnd = false, mapOn = true, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false;
+  const ui = { mode: 'explore', paused: false, home: false, init, update, menu, covers };   // home: the start menu is open beside the parked airplane
+  let api, dlg, flight = null, stepNo = 0, coachText = '', coachT = 0, touches = 0, worst = null, landT = 0, shownEnd = false, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false;
   const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {};
   const WIND = { calm: [0, 0, 0], breezy: [4, 2, .25], gusty: [7, 5, .7] }; let wind = 'calm';
 
   const near = (h, tol) => abs(((F.hdg - h + 540) % 360) - 180) < tol;
   // {words} in the lessons follow the airplane being flown
-  const words = () => { const { v, flaps, id } = Plane.now, at3 = id == 'at3'; return { ...v, lo: v.approach - 2, hi: v.approach + 3, f1: flaps[1] + '°', f2: flaps[2] + '°', f3: flaps[3] + '°', taxi: at3 ? '2,400' : '1,200', base: at3 ? '3,600' : '1,600', stick: at3 ? 'stick' : 'yoke' }; };
-  const fill = t => { const w = words(); return t.replace(/\{(\w+)\}/g, (m, k) => w[k]); };
+  const words = (p = Plane.now) => { const { v, flaps, id } = p, at3 = id == 'at3'; return { ...v, lo: v.approach - 2, hi: v.approach + 3, f1: flaps[1] + '°', f2: flaps[2] + '°', f3: flaps[3] + '°', taxi: at3 ? '2,400' : '1,200', base: at3 ? '3,600' : '1,600', stick: at3 ? 'stick' : 'yoke' }; };
+  const fill = (t, p) => { const w = words(p); return t.replace(/\{(\w+)\}/g, (m, k) => w[k]); };
   const todo = () => CHECKLIST[Plane.now.id].find(c => !c[2]());
   const climbOut = [
     ['Hold W for full power. The brakes let go as the engine speeds up. Steer with A and D.', () => S.throttle > .9],
@@ -21,7 +21,7 @@ const FlightUI = (() => {
     ['Close the throttle (S). Raise the nose bit by bit so the airplane settles onto its main wheels.', () => F.onGround],
     ['Down. Keep straight with A and D, and hold B to brake.', () => F.gs < 3]];
   const FLIGHTS = {
-    ramp: { t: 'Start from the ramp', d: 'Cold and dark. Start the engine yourself and taxi out.', at: 'ramp', steps: [
+    ramp: { t: 'Start from the ramp', d: 'Start the engine yourself and taxi out.', at: 'ramp', steps: [
       ['', () => S.running], ['Engine running. Click the parking brake to release it.', () => !S.pbrk],
       ['Add a little power, about {taxi} rpm, and follow the yellow line straight ahead. Steer with A and D; hold B to brake.', () => F.pos.z < -85],
       ['Turn right onto the runway until the heading reads 130. There is plenty of length left.', () => F.surface == 'runway' && near(130, 12)], ...climbOut, ['That is a take-off. Explore, or come back and land on 13.', () => false]] },
@@ -31,7 +31,7 @@ const FlightUI = (() => {
       ['This is downwind: the runway should slide past on your left. Keep going until it is well behind your left shoulder.', () => F.pos.x < -1900],
       ['Power back to about {base} rpm, flaps {f1}, slow to 70 kt. Turn left to 220 and start down.', () => near(220, 30)], ['Turn left to 130 to line up with the runway. Flaps {f2}.', () => near(130, 20)], ...landIn] },
     landing: { t: 'Land on runway 13', d: 'Two miles out, lined up, flaps at {f2}.', at: 'final', steps: landIn },
-    sight: { t: 'Go sightseeing', d: 'In the air at 3,000 ft, with nowhere to be.', at: 'air', steps: [['Look around: C changes the camera, drag to look. Brackenhill, the second airfield, is ahead on your left. The needle on the lower right dial points to it.', () => false]] },
+    sight: { t: 'Go sightseeing', d: 'In the air at 3,000 ft, with nowhere to be.', at: 'air', steps: [['Look around: C changes the camera, drag to look. Brackenhill, the second airfield, is ahead on your left. The needle on the lower right dial points to it, and M shows a map.', () => false]] },
   };
   const CAMS = ['cockpit', 'chase', 'tower', 'free']; let camNo = 0;
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -39,67 +39,78 @@ const FlightUI = (() => {
   const flap = n => { press('flaps', n); if (typeof changed == 'function') changed('flaps'); };
 
   function init(a) {
-    api = a; const stage = $('stage'), b = el('button', 'flyBtn', 'Fly', { 'aria-haspopup': 'dialog' }); $('night').before(b); b.onclick = menu;
-    stage.append(el('div', 'hud', [['ias', 'kt airspeed'], ['alt', 'ft altitude'], ['hd', 'heading'], ['vs', 'ft/min'], ['pw', 'rpm', 1], ['fl', 'flaps', 1], ['tr', 'trim', 1]].map(([k, t, x]) => `<div${x ? ' class="x"' : ''}><b data-k="${k}"></b>${t}</div>`).join('')),
+    api = a; const stage = $('stage'); $('flyBtn').onclick = menu;
+    stage.append(el('div', 'hud', [['ias', 'kt'], ['alt', 'ft'], ['hd', ''], ['vs', 'ft/min'], ['pw', 'power', 1], ['fl', 'flaps', 1], ['tr', 'trim', 1]].map(([k, t, x]) => `<div${x ? ' hidden' : ''}><b data-k="${k}"></b>${t == 'ft/min' ? '<span class="u">ft/min</span>' : t}</div>`).join('')),
       el('div', 'stallWarn', 'Stall: lower the nose', { role: 'alert' }), el('section', 'coach', '<p aria-live="polite"></p><button data-a="show">Show me</button><button data-a="ahead">Look ahead</button>', { 'aria-label': 'Flying instructor' }), el('canvas', 'map', '', { role: 'img', 'aria-label': 'Map, north up' }));
-    $('plane').onchange = e => { pick = e.target.value; if (ui.mode == 'fly') begin(flight); else { apply(); api.start('explore'); e.target.blur(); } };
     $('map').width = $('map').height = 400;
-    if (touch) { document.body.classList.add('touch'); mapOn = false; stage.append(buildPad()); }
+    if (touch) { document.body.classList.add('touch'); stage.append(buildPad()); }
     dlg = el('dialog', 'fdlg', '', { 'aria-labelledby': 'fdT' }); document.body.append(dlg);
-    dlg.addEventListener('close', () => { ui.paused = false; pick = Plane.now.id; if (F.crashed && ui.mode == 'fly') begin(flight); });
+    dlg.addEventListener('close', () => { ui.paused = false; document.body.classList.remove('start'); if (ui.home) { ui.home = false; api.look(); say(touch ? 'Drag to look, pinch to zoom, tap any door or switch' : 'Drag to look, scroll to zoom, click any door or switch'); } pick = Plane.now.id; if (F.crashed && ui.mode == 'fly') begin(flight); });
     dlg.addEventListener('click', e => { const t = e.target.closest('button'); if (t) choose(t.dataset); });
-    dlg.addEventListener('change', e => { if (e.target.name == 'wind') { wind = e.target.value; setWind(); } else if (e.target.name == 'plane') pick = e.target.value; });
+    dlg.addEventListener('change', e => { if (e.target.name == 'wind') { wind = e.target.value; setWind(); } else if (e.target.name == 'time') setNight(e.target.value == 'night'); else if (e.target.name == 'sound') setSound(e.target.checked); else if (e.target.name == 'yokes') showYokes(e.target.checked); else if (e.target.name in opt) setOpt(e.target.name, e.target.checked);
+      else if (e.target.name == 'plane') { pick = e.target.value; if (ui.mode != 'fly') { apply(); api.start('explore'); } menu(); dlg.querySelector('[name=plane]:checked').focus(); } });
     $('coach').onclick = e => { const k = e.target.dataset.a; if (k == 'show') { const n = todo(); const id = S.running ? 'pbrk' : n?.[1]; if (id) { focusCtl(id); show(id); } } else if (k == 'ahead') cam(0); };
     addEventListener('keydown', key); addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden && ui.mode == 'fly' && !dlg.open) pause(); });
-    pick = Plane.now.id; visible();
+    pick = Plane.now.id; for (const k in opt) setOpt(k, opt[k]);
   }
+  // what may show on screen, remembered where the browser allows it
+  const opt = { tips: true, info: true, map: false }; try { for (const k in opt) opt[k] = (localStorage.getItem(k) || (opt[k] ? 'on' : 'off')) == 'on'; } catch {}
+  function setOpt(k, v) { opt[k] = v; document.body.classList.toggle('no' + k, !v); visible(); try { localStorage.setItem(k, v ? 'on' : 'off'); } catch {} }
   const apply = () => { if (pick != Plane.now.id) api.use(pick); };
   function setWind() { const [x, z, t] = WIND[wind]; F.wind = { x: -x, y: 0, z }; F.turbulence = t; }   // mostly down the runway, a little across
-  function visible() { const f = ui.mode == 'fly'; document.body.classList.toggle('flying', f); $('hud').hidden = $('coach').hidden = !f; $('stallWarn').hidden = true; $('map').hidden = !f || !mapOn; if ($('pad')) $('pad').hidden = !f; $('flyBtn').textContent = f ? 'Menu' : 'Fly'; }
-  function open(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); ui.paused = ui.mode == 'fly'; down.clear(); (dlg.querySelector('.main') || dlg.querySelector('button')).focus(); }
+  function visible() { const f = ui.mode == 'fly'; document.body.classList.toggle('flying', f); $('hud').hidden = $('coach').hidden = !f; $('stallWarn').hidden = true; $('map').hidden = !f || !opt.map; if ($('pad')) $('pad').hidden = !f; }
+  // how far the menu pushes the middle of the picture aside: to the right when it stands on the left, up when it lies along the bottom
+  function covers() { const h = $('stage').clientHeight || 1, side = dlg.offsetWidth < innerWidth * .9; return side ? [dlg.offsetWidth / h, 0] : [0, dlg.offsetHeight / h]; }
+  function open(html, panel = ui.home) { dlg.innerHTML = html; dlg.classList.toggle('start', panel); document.body.classList.toggle('start', panel); if (!dlg.open) dlg.showModal(); ui.paused = ui.mode == 'fly'; down.clear(); (dlg.querySelector('.main') || dlg.querySelector(panel ? 'h2' : 'button')).focus(); }
   function choose({ f, a }) {
-    if (f) { flight = f; dlg.close(); begin(f); return; }
+    if (f) { ui.home = false; dlg.close(); begin(f); return; }
     if (a == 'again') { F.crashed = ''; dlg.close(); begin(flight); } else if (a == 'explore') { ui.mode = 'explore'; apply(); api.start('explore'); visible(); dlg.close(); } else if (a == 'menu') menu(); else if (a == 'help') help(); else dlg.close();
   }
   const acts = l => `<div class="acts">${l.map(([a, t], i) => `<button data-a="${a}"${i ? '' : ' class="main"'}>${t}</button>`).join('')}</div>`;
   function menu() {
-    const fly = ui.mode == 'fly';
-    open(`<h2 id="fdT">Choose a flight</h2>${Object.entries(FLIGHTS).map(([k, v]) => `<button class="go" data-f="${k}"><b>${v.t}</b><span>${fill(v.d)}</span></button>`).join('')}
-      <fieldset><legend>Airplane</legend>${Object.values(PLANES).map(p => `<label><input type="radio" name="plane" value="${p.id}"${p.id == pick ? ' checked' : ''}>${p.name}</label>`).join('')}</fieldset>
-      <fieldset><legend>Wind</legend>${Object.keys(WIND).map(w => `<label><input type="radio" name="wind" value="${w}"${w == wind ? ' checked' : ''}>${w[0].toUpperCase() + w.slice(1)}</label>`).join('')}</fieldset>${acts([['close', fly ? 'Keep flying' : 'Close'], ['help', 'Controls help'], ...(fly ? [['explore', 'Explore the parked airplane']] : [])])}`);
+    const fly = ui.mode == 'fly', was = ui.home, up = t => t[0].toUpperCase() + t.slice(1);
+    const field = (type, name, title, l) => `<fieldset class="${name}s"><legend>${title}</legend>${l.map(([v, t, on]) => `<label><input type="${type}" name="${type == 'radio' ? name : v}" value="${v}"${on ? ' checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+    ui.home = !fly;
+    open(`<h2 id="fdT" tabindex="-1">${fly ? 'Paused' : 'Flight simulator'}</h2>${fly ? acts([['close', 'Keep flying'], ['again', 'Restart'], ['explore', 'Leave flight']]) + '<br>' : ''}
+      ${field('radio', 'plane', 'Airplane', Object.values(PLANES).map(p => [p.id, p.name, p.id == pick]))}${field('radio', 'time', 'Time', [['day', 'Day', !night], ['night', 'Night', night]])}${field('radio', 'wind', 'Wind', Object.keys(WIND).map(w => [w, w == 'calm' ? 'Calm wind' : up(w), w == wind]))}
+      <div class="list">${Object.entries(FLIGHTS).map(([k, v]) => `<button class="go" data-f="${k}"><b>${v.t}</b><span>${fill(v.d, PLANES[pick])}</span></button>`).join('')}${fly ? '' : '<button class="go" data-a="close"><b>Look around</b><span>Explore the parked airplane.</span></button>'}</div>
+      ${field('checkbox', 'opt', 'Show and hear', [['sound', 'Sound', soundOn], ['tips', 'Flying tips', opt.tips], ['map', 'Map', opt.map], ['info', 'Descriptions', opt.info], ['yokes', up(ship.yokeName), yokes.visible]])}
+      <div class="acts"><button data-a="help">Keys and controls</button></div>`, true);
+    if (ui.home && !was) api.look();
   }
   function help() {
-    open(`<h2 id="fdT">Controls</h2><dl>${(touch ? [['Stick', 'Pull down to raise the nose, push sideways to bank'], ['Power', 'Slide up for more'], ['L and R', 'Rudder, and steering on the ground'], ['Trim', 'Takes the pressure off the stick'], ['Flaps', 'Tap the flap switch or lever in the cockpit']] : [['Down and up arrow', 'Nose up and nose down'], ['Left and right arrow', 'Bank'], ['W and S', 'More and less power'], ['A and D', 'Rudder, and steering on the ground'], ['F and Shift F', 'Flaps down and up'], ['T and G', 'Trim nose up and nose down'], ['B or Space', 'Brakes'], ['C', 'Next camera: cockpit, chase, tower, free'], ['M', 'Map'], ['P', 'Pause'], ['R', 'Start this flight again'], ['H', 'This help']]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p>Leave the rudder alone and it keeps you mostly straight. You can also drag the ${words().stick} and work every switch with the mouse. A gamepad works too.</p>${acts([['close', ui.mode == 'fly' ? 'Keep flying' : 'Close'], ['menu', 'Choose a flight']])}`);
+    open(`<h2 id="fdT">Controls</h2><dl>${(touch ? [['Stick', 'Pull down to raise the nose, push sideways to bank'], ['Power', 'Slide up for more'], ['L and R', 'Rudder, and steering on the ground'], ['Trim', 'Takes the pressure off the stick'], ['Flaps', 'Tap the flap switch or lever in the cockpit']] : [['Down and up arrow', 'Nose up and nose down'], ['Left and right arrow', 'Bank'], ['W and S', 'More and less power'], ['A and D', 'Rudder, and steering on the ground'], ['F and Shift F', 'Flaps down and up'], ['T and G', 'Trim nose up and nose down'], ['B or Space', 'Brakes'], ['C', 'Next camera: cockpit, chase, tower, free'], ['V', 'Free camera on and off: W A S D to move, E and Q up and down, Shift for speed'], ['U', 'Clear the screen, and back'], ['I', 'Descriptions of controls, when parked'], ['M', 'Map'], ['P', 'Pause'], ['R', 'Start this flight again'], ['Esc', 'Menu'], ['H', 'This help']]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p>Leave the rudder alone and it keeps you mostly straight. You can also drag the ${words().stick} and work every switch with the mouse. A gamepad works too.</p>${acts([['close', ui.mode == 'fly' ? 'Keep flying' : 'Close'], ['menu', 'Menu']])}`);
   }
-  const pause = () => open(`<h2 id="fdT">Paused</h2>${acts([['close', 'Keep flying'], ['again', 'Start this flight again'], ['menu', 'Choose a flight'], ['help', 'Controls help']])}`);
+  const pause = () => menu();
   function begin(f) {
-    flight = f; ui.mode = 'fly'; stepNo = 0; coachText = ''; touches = 0; worst = null; landT = 0; shownEnd = false; track = []; camNo = 0; byHand = false; axis.pitch = axis.roll = axis.rudder = 0; down.clear(); setWind(); apply(); $('plane').blur();
+    flight = f; ui.mode = 'fly'; stepNo = 0; coachText = ''; touches = 0; worst = null; landT = 0; shownEnd = false; track = []; camNo = 0; byHand = false; axis.pitch = axis.roll = axis.rudder = 0; down.clear(); setWind(); apply(); say('');
     api.start(FLIGHTS[f].at, { engine: f != 'ramp' }); if (typeof drawer == 'function') drawer(false); visible(); cv.focus?.();
   }
   const cam = n => { camNo = n % CAMS.length; api.setCam(CAMS[camNo]); };
 
   const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Comma', 'Period', 'KeyW', 'KeyS', 'PageUp', 'PageDown', 'KeyT', 'KeyG', 'KeyB', 'Space']);
-  const TAP = { KeyF: e => flap(S.flaps + (e.shiftKey ? -1 : 1)), KeyP: () => pause(), KeyC: () => cam(camNo + 1), KeyR: () => begin(flight), KeyH: () => help(), KeyM: () => { mapOn = !mapOn; visible(); } };
+  const TAP = { KeyF: e => flap(S.flaps + (e.shiftKey ? -1 : 1)), KeyP: () => pause(), KeyC: () => cam(camNo + 1), KeyV: () => ui.mode != 'fly' ? Free.on ? api.look() : Free.start() : cam(Free.on ? 0 : 3), KeyR: () => begin(flight), KeyH: () => help(), KeyM: () => setOpt('map', !opt.map), KeyU: () => document.body.classList.toggle('clear'), Escape: () => { if (!$('viewBox').matches(':popover-open')) menu(); } };
   function key(e) {
     if (dlg.open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (ui.mode != 'fly') {   // parked, F works too, and switches on what the flap motor needs
+      if (e.code == 'KeyV' && !e.repeat) TAP.KeyV(); else if (e.code == 'KeyI' && !e.repeat) setOpt('info', !opt.info); else if ((e.code == 'KeyU' || e.code == 'Escape') && !e.repeat) TAP[e.code]();
       if (e.code == 'KeyF' && !e.repeat) { const cb = Plane.now.flapBus; if (cb && !bus(cb)) S.batt = S[cb] = 1; TAP.KeyF(e); e.preventDefault(); }
       return;
     }
-    if (Walk.on) return;
+    if (Walk.on && !/KeyV|KeyU|Escape/.test(e.code)) return;
     if (e.code == 'Space' && e.target.tagName == 'BUTTON') return;
     if (HOLD.has(e.code)) { down.add(e.code); e.preventDefault(); } else if (TAP[e.code] && !e.repeat) { TAP[e.code](e); e.preventDefault(); }
   }
 
   function buildPad() {
-    const p = el('div', 'pad', `<div id="stick" role="application" aria-label="Control stick"><i></i></div><div id="keys">${[['KeyA', 'L'], ['KeyD', 'R'], ['KeyB', 'Brake'], ['KeyT', 'Trim up'], ['KeyG', 'Trim dn'], ['cam', 'View'], ['map', 'Map']].map(([k, t]) => `<button data-k="${k}" aria-label="${{ L: 'Rudder left', R: 'Rudder right' }[t] || t}">${t}</button>`).join('')}</div><div id="thr" role="slider" tabindex="0" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100"><i>Power</i></div>`);
+    const p = el('div', 'pad', `<div id="stick" role="application" aria-label="Control stick"><i></i></div><div id="keys">${[['KeyA', 'L'], ['KeyD', 'R'], ['KeyB', 'Brake'], ['KeyT', 'Trim up'], ['KeyG', 'Trim dn']].map(([k, t]) => `<button data-k="${k}" aria-label="${{ L: 'Rudder left', R: 'Rudder right' }[t] || t}">${t}</button>`).join('')}</div><div id="thr" role="slider" tabindex="0" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100"><i>Power</i></div>`);
     const st = p.querySelector('#stick'), knob = st.firstChild, th = p.querySelector('#thr');
-    const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = max(1, hypot(x, y)); x /= l; y /= l; Object.assign(pad, { on: true, roll: x, pitch: y }); knob.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
+    const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = max(1, hypot(x, y)); x /= l; y /= l; Object.assign(pad, { on: true, roll: x, pitch: y }); knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
     st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpointermove = e => { if (pad.on) mv(e); }; st.onpointerup = st.onpointercancel = () => { Object.assign(pad, { on: false, roll: 0, pitch: 0 }); knob.style.transform = ''; };
-    let tOn = false; const tm = e => { const r = th.getBoundingClientRect(); press('throttle', clamp((r.bottom - 21 - e.clientY) / (r.height - 42))); };
+    let tOn = false; const tm = e => { const r = th.getBoundingClientRect(); press('throttle', clamp((r.bottom - 19 - e.clientY) / (r.height - 38))); };
     th.onpointerdown = e => { tOn = true; th.setPointerCapture(e.pointerId); tm(e); }; th.onpointermove = e => { if (tOn) tm(e); }; th.onpointerup = th.onpointercancel = () => { tOn = false; };
-    p.querySelector('#keys').onpointerdown = e => { const k = e.target.dataset.k; if (!k) return; e.target.setPointerCapture(e.pointerId); if (k == 'cam') cam(camNo + 1); else if (k == 'map') { mapOn = !mapOn; visible(); } else down.add(k); };
+    p.querySelector('#keys').onpointerdown = e => { const k = e.target.dataset.k; if (!k) return; e.target.setPointerCapture(e.pointerId); down.add(k); };
     p.querySelector('#keys').onpointerup = p.querySelector('#keys').onpointercancel = e => down.delete(e.target.dataset.k);
     p.oncontextmenu = e => e.preventDefault(); return p;
   }
@@ -128,17 +139,20 @@ const FlightUI = (() => {
 
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   function readout() {
-    const v = { ias: '' + Math.round(F.ias), alt: (Math.round(F.altFt / 10) * 10 + 0).toLocaleString('en-US'), hd: String(Math.round(F.hdg) % 360 || 360).padStart(3, '0') + '°', vs: (F.vs > 40 ? '+' : '') + Math.round(F.vs / 20) * 20, pw: '' + Math.round(S.rpm / 10) * 10, fl: Math.round(S.flapPos) + '°', tr: abs(S.trim) < .02 ? '0' : abs(Math.round(S.trim * 100)) + (S.trim > 0 ? ' up' : ' dn') };
-    for (const b of $('hud').querySelectorAll('b')) text(b, v[b.dataset.k]);
-    const w = F.stall > .5 && !F.onGround ? 'Stall: lower the nose' : F.warn; $('stallWarn').hidden = !w; if (w) text($('stallWarn'), w); const th = $('thr'); if (th) { th.firstChild.style.bottom = 4 + S.throttle * 104 + 'px'; th.setAttribute('aria-valuenow', Math.round(S.throttle * 100)); }
+    const v = { ias: '' + Math.round(F.ias), alt: (Math.round(F.altFt / 10) * 10 + 0).toLocaleString('en-US'), hd: String(Math.round(F.hdg) % 360 || 360).padStart(3, '0') + '°', vs: (F.vs > 40 ? '+' : '') + Math.round(F.vs / 20) * 20, pw: Math.round(S.throttle * 100) + '%', fl: Math.round(S.flapPos) + '°', tr: abs(S.trim) < .02 ? '0' : abs(Math.round(S.trim * 100)) + (S.trim > 0 ? ' up' : ' dn') };
+    for (const b of $('hud').querySelectorAll('b')) {
+      const k = b.dataset.k, box = b.parentNode, now = performance.now(); if (/pw|fl|tr/.test(k)) { if (b.textContent && b.textContent != v[k]) box.until = now + 2500; box.hidden = !(box.until > now); }   // power, flaps and trim show only while they change
+      text(b, v[k]);
+    }
+    const w = F.stall > .5 && !F.onGround ? 'Stall: lower the nose' : F.warn; $('stallWarn').hidden = !w; if (w) text($('stallWarn'), w); const th = $('thr'); if (th) { th.firstChild.style.bottom = 3 + S.throttle * 94 + 'px'; th.setAttribute('aria-valuenow', Math.round(S.throttle * 100)); }
   }
   function coach() {
     const st = FLIGHTS[flight].steps; while (stepNo < st.length && st[stepNo][1]()) stepNo++;
     let t = stepNo < st.length ? st[stepNo][0] : '', aid = false;
     if (flight == 'ramp' && !S.running && F.airborneT == 0) { const n = todo(); t = S.note || 'Engine start. Next: ' + (n ? n[0].toLowerCase() : 'ignition to start') + '.'; aid = true; } else if (flight == 'ramp' && S.pbrk && S.running) aid = true;
     if (!S.running && F.airborneT > 2) t = 'The engine has stopped. Hold {glide} kt and glide to somewhere flat.';
-    t = fill(t); if (touch) t = t.replace('Hold W for full power', 'Slide the power up').replace(/hold the down arrow gently/, 'pull the stick down gently').replace(/ with A and D/g, ' with L and R').replace(/ with T and G/, ' with the trim buttons').replace(/ \((F|S)\)/g, '').replace('hold B to brake', 'hold Brake').replace('C changes the camera', 'View changes the camera').replace(', or press R to try it again', '');
-    if (t != coachText) { coachText = t; $('coach').firstChild.textContent = t; } $('coach').hidden = !t; for (const b of $('coach').querySelectorAll('button')) b.hidden = !aid;
+    t = fill(t); if (touch) t = t.replace('Hold W for full power', 'Slide the power up').replace(/hold the down arrow gently/, 'pull the stick down gently').replace(/ with A and D/g, ' with L and R').replace(/ with T and G/, ' with the trim buttons').replace(/ \((F|S)\)/g, '').replace('hold B to brake', 'hold Brake').replace('C changes the camera', 'the camera icon changes the view').replace(', or press R to try it again', '');
+    if (t != coachText) { coachText = t; $('coach').firstChild.textContent = t; coachT = performance.now() + 4500 + t.length * 55; } $('coach').classList.toggle('gone', !aid && performance.now() > coachT); $('coach').hidden = !t; for (const b of $('coach').querySelectorAll('button')) b.hidden = !aid;
   }
   function landing() {
     if (F.touchdown && F.touchdown != landing.last) { landing.last = F.touchdown; touches++; if (!worst || F.touchdown.fpm > worst.fpm) worst = F.touchdown; shownEnd = false; }
@@ -147,7 +161,7 @@ const FlightUI = (() => {
     const at = World.fields.map(f => { const a = (f.hdg - 130) * PI / 180, x = worst.x - f.x, z = worst.z - f.z; return { f, u: x * cos(a) + z * sin(a), v: -x * sin(a) + z * cos(a) }; }).find(q => abs(q.u) < q.f.length / 2 && abs(q.v) < q.f.width / 2 + 1);
     const n = Math.round(worst.fpm / 10) * 10, g = n < 120 ? 'Very smooth landing' : n < 250 ? 'Good landing' : n < 420 ? 'Firm landing' : 'Hard landing', back = abs(((F.hdg - (at?.f.hdg ?? 0) + 540) % 360) - 180) > 90;
     const from = at && Math.round((at.f.length / 2 + (back ? -at.u : at.u)) / 10) * 10; ui.last = { fpm: worst.fpm, at: at?.f.name, from };
-    open(`<h2 id="fdT">${at ? g : g + ', but not on a runway'}</h2><dl><dt>Touchdown</dt><dd>${n} ft/min at ${Math.round(worst.ias)} kt</dd>${at ? `<dt>Place</dt><dd>${at.f.name}, ${from} m past the threshold, ${abs(at.v).toFixed(1)} m from the centre line</dd>` : ''}${touches > 1 ? `<dt>Bounces</dt><dd>${touches - 1}</dd>` : ''}</dl><p>${n >= 250 ? 'Start raising the nose a little earlier next time, and close the throttle as you do.' : at && from > 400 ? 'Nice touch. Try to put it down nearer the start of the runway.' : at ? 'Below 250 ft/min and early on the runway is what you want.' : 'The runway lights and map (M) help you find the field.'}</p>${acts([['close', 'Keep going'], ['again', 'Fly it again'], ['menu', 'Choose a flight']])}`);
+    open(`<h2 id="fdT">${at ? g : g + ', but not on a runway'}</h2><dl><dt>Touchdown</dt><dd>${n} ft/min at ${Math.round(worst.ias)} kt</dd>${at ? `<dt>Place</dt><dd>${at.f.name}, ${from} m past the threshold, ${abs(at.v).toFixed(1)} m from the centre line</dd>` : ''}${touches > 1 ? `<dt>Bounces</dt><dd>${touches - 1}</dd>` : ''}</dl><p>${n >= 250 ? 'Start raising the nose a little earlier next time, and close the throttle as you do.' : at && from > 400 ? 'Nice touch. Try to put it down nearer the start of the runway.' : at ? 'Below 250 ft/min and early on the runway is what you want.' : 'The runway lights and the map (M) help you find the field.'}</p>${acts([['close', 'Keep going'], ['again', 'Fly it again'], ['menu', 'Menu']])}`);
   }
 
   function drawMap() {
@@ -162,11 +176,10 @@ const FlightUI = (() => {
   }
 
   function update(dt) {
-    if ($('plane').value != Plane.now.id) $('plane').value = Plane.now.id;
     if (ui.mode != 'fly' || ui.paused || Walk.on) return;
     input(dt); if ((slow += dt) < .1) return; slow = 0;
     readout(); coach(); landing(); if ((trackT += .1) > 1) { trackT = 0; track.push([F.pos.x, F.pos.z]); if (track.length > 1200) track.shift(); } drawMap();
-    if (F.crashed && !dlg.open) open(`<h2 id="fdT">Crashed</h2><p>${F.crashed}</p>${acts([['again', 'Try again'], ['menu', 'Choose a flight'], ['explore', 'Back to the parked airplane']])}`);
+    if (F.crashed && !dlg.open) open(`<h2 id="fdT">Crashed</h2><p>${F.crashed}</p>${acts([['again', 'Try again'], ['menu', 'Menu'], ['explore', 'Back to the parked airplane']])}`);
   }
   return ui;
 })();

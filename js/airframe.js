@@ -217,9 +217,10 @@ propBlur.castShadow = false;
 const naca = (c, t) => 5 * t * (.2969 * sqrt(max(c, 0)) - .126 * c - .3516 * c * c + .2843 * c ** 3 - .1036 * c ** 4);
 const camb = (c, m) => m ? (c < .4 ? m / .16 * (.8 * c - c * c) : m / .36 * (.2 + .8 * c - c * c)) : 0;
 // st(s) -> { p:[x,y,z] leading edge, ch, t, m }; chord runs +Z, thickness along `up`
-function foil(st, c0, c1, mat, { up = [0, 1, 0], ns = 24, nc = 48, flip = false, uvf } = {}) {
+function foil(st, c0, c1, mat, { up = [0, 1, 0], ns = 24, nc = 48, flip = false, uvf, tuck = 0 } = {}) {   // tuck: upper skin sits lower ahead of this chord point, to slide in under a lip
   const pt = (s, c, sgn) => {
     const q = st(s), nose = c0 > 0 ? sqrt(clamp((c - c0) / .05)) : 1, y = (camb(c, q.m) + sgn * max(naca(c, q.t), .0012) * nose) * q.ch;
+    if (tuck && sgn > 0) return [q.p[0], q.p[1] + y - .009 * (1 - smooth(tuck - .015, tuck, c)), q.p[2] + c * q.ch];
     return [q.p[0] + up[0] * y, q.p[1] + up[1] * y, q.p[2] + c * q.ch];
   };
   const skin = (s, v) => { const a = 2 * v - 1; return pt(s, c0 + (c1 - c0) * a * a, a < 0 ? 1 : -1); };
@@ -233,6 +234,17 @@ function hinge(obj, o, axis) {
   const g = group(obj); g.userData.dyn = true; obj.position.set(-o[0], -o[1], -o[2]); g.position.set(...o);
   const ax = V(...axis).normalize(); g.turn = a => g.quaternion.setFromAxisAngle(ax, a);
   return g;
+}
+// Slotted flap between span stations a and b: the wing's top skin runs back over it as a lip, and on its way down the flap's round nose slides
+// back just below that lip, so the slot stays narrow and even. `at` = wing section at x, `arms` = stations of the tracks and the arms that hang the flap from them.
+function slotFlap(a, b, at, wmat, fmat, { uvf, lip, aft, down, full, arms }) {
+  const HC = .775, st = t => at(lerp(a, b, t)), mid = x => { const q = at(x); return [x, q.p[1] + camb(HC, q.m) * q.ch, q.p[2] + HC * q.ch]; }, both = wmat.clone(); both.side = THREE.DoubleSide;
+  const top = mesh(surf((u, v) => { const q = st(u), k = 2 * v - 1, c = lerp(lip, .735, abs(k)); return [q.p[0], q.p[1] + (camb(c, q.m) + naca(c, q.t)) * q.ch + (k < 0 ? .0008 : -.006), q.p[2] + c * q.ch]; }, 30, 16, { uvf, flip: true }), both);
+  const body = group(foil(st, .742, 1, fmat, { uvf, ns: 80, tuck: lip })), fixed = group(top), P = mid(a), E = mid(b);
+  for (const x of arms) { const [, y, z] = mid(x), h = naca(HC, at(x).t) * at(x).ch; body.add(mesh(rbox(.012, .05, .20, .008), M.white, x + .010, y - h * .75, z - .035), mesh(cylX(.011, .034, 14), M.steel, x + .004, y - h * .8, z - .10)); fixed.add(mesh(rbox(.010, .062, .22, .01), M.white, x - .004, y - h - .008, z - .045)); }
+  const f = hinge(body, P, E.map((v, i) => v - P[i])), p0 = f.position.clone();
+  f.set = deg => { const k = deg / full; f.turn(deg * RD); f.position.set(p0.x, p0.y - down * k, p0.z + aft * k * (2 - k)); };   // mostly back at first, mostly down later
+  return { fixed, f };
 }
 const wingTex = canvas(4096, 1400, (c, W, H) => {
   const X = x => x / 5.2 * W, Z = z => (z - .6) / 1.8 * H;
@@ -290,10 +302,9 @@ for (const s of [-1, 1]) {
   const o = { uvf: uvWing };
   w.add(foil(span(0, 4.85), 0, .74, wingMat, { ...o, ns: 60, nc: 64 }), foil(span(0, .575), .74, 1, wingMat, o), foil(span(4.71, 4.85), .74, 1, wingMat, o));
   const hingeOf = (a, b, c, dy) => { const p = wingAt(a), q = wingAt(b), P = [p.p[0], p.p[1] + dy, p.p[2] + c * p.ch], Q = [q.p[0], q.p[1] + dy, q.p[2] + c * q.ch]; return [P, Q.map((v, i) => v - P[i])]; };
-  const flap = hinge(foil(span(.585, 2.535), .745, 1, beaded(wingTex, 70), { ...o, ns: 80 }), ...hingeOf(.585, 2.535, .76, -.02));
+  const { fixed, f: flap } = slotFlap(.585, 2.535, wingAt, wingMat, beaded(wingTex, 70), { ...o, lip: .84, aft: .085, down: .038, full: 30, arms: [.82, 1.62, 2.35] });
   const ail = hinge(foil(span(2.56, 4.70), .745, 1, beaded(wingTex, 70), { ...o, ns: 80 }), ...hingeOf(2.56, 4.70, .775, .01));
-  flap.base = flap.position.clone(); w.add(flap, ail); surfaces.flaps.push(flap); surfaces['ail' + side] = ail;
-  for (const x of [.8, 2.35]) w.add(mesh(rbox(.012, .07, .16, .004), M.white, x, wingAt(x).p[1] - .075, 1.96));   // flap tracks
+  w.add(fixed, flap, ail); surfaces.flaps.push(flap); surfaces['ail' + side] = ail;
   for (const x of [2.9, 3.7, 4.5]) { const q = wingAt(x); w.add(mesh(rbox(.01, .03, .08, .003), M.alu, x, q.p[1] - .03, q.p[2] + .74 * q.ch)); }
   // drooped conical tip
   w.add(foil(u => { const q = wingAt(4.85), k = sqrt(max(.03, 1 - (u * .97) ** 2)); return { p: [4.85 + .23 * u, q.p[1] - .055 * u * u, q.p[2] + (1 - k) * .55 * q.ch], ch: q.ch * k, t: .12 * lerp(1, .8, u), m: .02 * (1 - u) }; }, 0, 1, M.white, { ns: 24, nc: 64 }));

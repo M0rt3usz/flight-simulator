@@ -10,36 +10,38 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .03, 4
 
 // ---- world
 const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: { night: { value: 0 }, sun: { value: V(-.55, .62, -.55).normalize() } },
+  side: THREE.BackSide, depthWrite: false, uniforms: { night: { value: 0 }, sun: { value: SUN }, ambient: { value: 0 } },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform float night;uniform vec3 sun;
+  fragmentShader: `varying vec3 d;uniform float night,ambient;uniform vec3 sun;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
   void main(){vec3 r=normalize(d);float y=max(r.y,0.);
-  vec3 day=mix(vec3(.80,.87,.92),vec3(.16,.38,.72),pow(y,.7));
-  vec2 q=r.xz/(y+.12);float c=smoothstep(.50,.78,fbm(q*1.1+3.))*smoothstep(.0,.3,y);day=mix(day,vec3(1.02,1.01,1.),c*.85);
-  float s=max(dot(r,sun),0.);day+=vec3(1.,.92,.75)*(pow(s,900.)*9.+pow(s,24.)*.22);
+  vec3 day=mix(vec3(.48,.70,.96),vec3(.035,.13,.44),pow(y,.42));float s=max(dot(r,sun),0.);
+  day=mix(day,vec3(.95,.92,.86),pow(1.-y,9.)*(.25+.45*s*s));                                        // haze low down, warmer toward the sun
+  if(r.y>.02){vec2 q=r.xz/(y+.14)*1.1+3.;float f=fbm(q),c=smoothstep(.50,.76,f)*smoothstep(.02,.28,y);
+    if(c>0.)day=mix(day,mix(vec3(.55,.62,.73),vec3(1.5,1.44,1.34),clamp(.62+(f-fbm(q+sun.xz*.22))*2.6,0.,1.)),c*.8);}
+  day+=vec3(1.,.86,.62)*(pow(s,1800.)*40.+pow(s,180.)*.9+pow(s,14.)*.16);
   vec3 nt=mix(vec3(.055,.06,.085),vec3(.006,.010,.026),pow(y,.5));vec3 g=r*170.,i=floor(g);nt+=step(.996,h(i.xy+i.z*17.3))*smoothstep(.4,.0,length(fract(g)-.5))*.9*smoothstep(0.,.3,y);
-  gl_FragColor=vec4(mix(day,nt,night),1.);
+  vec3 col=mix(day,nt,night);if(ambient>.5)col=mix(vec3(dot(min(col,2.),vec3(.3,.59,.11))),min(col,2.),.6);   // the light that fills the shade: the sun itself is a lamp, and shade is less blue than the sky
+  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 24), skyMat); sky.renderOrder = -10; skyMat.depthTest = false; scene.add(sky);
-const sun = new THREE.DirectionalLight(0xfff1da, 3.4); sun.position.set(-11, 12.4, -11); sun.target.position.set(0, 1, 2); sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 2, far: 34 }); sun.shadow.bias = -.0002; sun.shadow.normalBias = .012; scene.add(sun, sun.target); const sunOff = V(-11, 11.4, -13);
+const { sun, far: sunFar } = Light; scene.add(sun, sun.target, sunFar, sunFar.target);
 const pmrem = new THREE.PMREMGenerator(renderer), envs = [0, 1].map(n => {
-  const s = new THREE.Scene(), m = skyMat.clone(); m.uniforms.night.value = n; m.toneMapped = false;
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m), new THREE.Mesh(new THREE.CircleGeometry(49, 32).rotateX(-PI / 2).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: n ? 0x07080a : 0x77756c })));
+  const s = new THREE.Scene(), m = skyMat.clone(); m.uniforms.night.value = n; m.uniforms.ambient.value = 1; m.toneMapped = false;
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m), new THREE.Mesh(new THREE.CircleGeometry(49, 32).rotateX(-PI / 2).translate(0, -1.5, 0), new THREE.MeshBasicMaterial({ color: n ? 0x07080a : 0x8a8676 })));
   return pmrem.fromScene(s, .01, .1, 100).texture;
 });
 const land = World.group; scene.add(land);   // the airplane stays at the origin and the world moves, so cockpit picking and cameras never change
-const fill = new THREE.PointLight(0xfff4e4, 0, 2.6, 1); sun.layers.enableAll(); fill.layers.enableAll();
+const fill = new THREE.PointLight(0xfff4e4, 0, 2.6, 1); fill.layers.enableAll();
 
 function setNight(n) {
-  night = n; skyMat.uniforms.night.value = +n; scene.environment = envs[+n]; sun.color.set(n ? 0x8fa6d8 : 0xfff1da); sun.intensity = n ? .18 : 3.4;
-  renderer.toneMappingExposure = n ? 1.7 : .82; scene.fog = new THREE.Fog(0, 1500, n ? 22000 : 30000); n ? scene.fog.color.setRGB(.302, .322, .408, THREE.SRGBColorSpace) : scene.fog.color.setRGB(.82, .835, .847, THREE.SRGBColorSpace);   // screen values of the sky at the horizon: three adds fog after tone mapping
-  World.setNight(n); $('night').setAttribute('aria-pressed', n); renderer.shadowMap.needsUpdate = true;
+  night = n; skyMat.uniforms.night.value = +n; scene.environment = envs[+n]; sun.color.set(n ? 0x8fa6d8 : 0xfff0da); sun.intensity = n ? .22 : 4.3;
+  renderer.toneMappingExposure = n ? 1.7 : .82; scene.fog = new THREE.Fog(0, 1500, n ? 22000 : 25000); n ? scene.fog.color.setRGB(.314, .333, .416, THREE.SRGBColorSpace) : scene.fog.color.setRGB(.768, .805, .843, THREE.SRGBColorSpace);   // screen values of the sky at the horizon: three adds fog after tone mapping
+  World.setNight(n); renderer.shadowMap.needsUpdate = true;
 }
 
 // ---- camera. Orbit outside, free look inside.
@@ -53,26 +55,29 @@ let camMode = 'chase', follow = 0; const TOWER = V(62, 17, -82);
 // world pose of the airplane turned into the pose of everything else
 function moveWorld(dt) {
   Q.copy(F.q); QI.copy(Q).invert(); P0.copy(F.pos); land.quaternion.copy(QI); land.position.copy(P0).negate().applyQuaternion(QI); sky.quaternion.copy(QI);
-  sun.target.position.set(0, 1, 2); sun.position.copy(sunOff).applyQuaternion(QI).add(sun.target.position);
-  const yaw = camMode == 'free' && FlightUI.mode == 'fly' ? 0 : (40 - F.hdg) * RD, d = Math.atan2(sin(yaw - follow), cos(yaw - follow)); follow += dt ? d * (1 - Math.exp(-dt * 2.5)) : d;
+  Light.aim();
+  const d0 = (40 - F.hdg) * RD - follow, d = Math.atan2(sin(d0), cos(d0)); follow += dt ? d * (1 - Math.exp(-dt * 2.5)) : d;
 }
 function place() {
   let fov = C.fov;
   if (Walk.on) { Walk.place(); fov = 62; }
+  else if (Free.on) fov = Free.aim();
   else if (C.in) { cam.position.copy(C.pos); cam.rotation.set(C.pitch, C.yaw, 0, 'YXZ'); }
   else {   // horizon stays level: the orbit is worked out in the world, then turned into the airplane's frame
     cam.up.copy(UP).applyQuaternion(QI);
     if (camMode == 'tower' && FlightUI.mode == 'fly') { cam.position.copy(TOWER).sub(P0).applyQuaternion(QI); tmp.set(...ship.centre); fov = clamp(1500 / cam.position.distanceTo(tmp), 3, 50); cam.lookAt(tmp); }
     else {
-      tmp.set(C.r * sin(C.ph) * sin(C.th), C.r * cos(C.ph), C.r * sin(C.ph) * cos(C.th)).applyQuaternion(yq.setFromAxisAngle(UP, follow));
+      const [x, y] = FlightUI.home ? FlightUI.covers() : [0, 0], fit = a => clamp(1.45 / a, 1, 2.6), r = C.r * fit(max(.3, aspect() - x)) / fit(aspect());   // stand farther back when the menu narrows the picture
+      tmp.set(r * sin(C.ph) * sin(C.th), r * cos(C.ph), r * sin(C.ph) * cos(C.th)).applyQuaternion(yq.setFromAxisAngle(UP, follow));
       camW.copy(C.target).applyQuaternion(Q).add(P0).add(tmp); camW.y = max(camW.y, World.height(camW.x, camW.z) + .15);
       cam.position.copy(camW).sub(P0).applyQuaternion(QI); cam.lookAt(C.target);
+      if (x || y) { const t = Math.tan(fov * RD / 2); cam.rotateY(Math.atan(t * x)); cam.rotateX(-Math.atan(t * y)); }   // the airplane sits in the middle of what the menu leaves free
     }
   }
   if (cam.fov != fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
 }
 function fly(inside, p, a, f) {
-  Walk.stop();
+  Walk.stop(); Free.stop();
   if (inside) for (const id of ['cowl', 'oilDoor']) if (parts[id] && S[id]) { setCtl(id, 0); dirty = true; }   // nobody climbs in with the engine cover open
   const from = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
   p = V(...p); a = V(...a); C.in = inside; f = inside ? fovFor(f) : 40;
@@ -80,20 +85,20 @@ function fly(inside, p, a, f) {
   C.fov = f; place(); const to = { p: cam.position.clone(), q: cam.quaternion.clone() };
   C.anim = calm ? null : { from, to, f, t: 0 };
 }
+const mark = v => { for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v == v); };
 function go(v) {
-  const w = VIEWS[v]; C.view = v; fly(w.in, w.p, w.a, w.f || 40);
+  const w = VIEWS[v]; C.view = v; camMode = 'chase'; fly(w.in, w.p, w.a, w.f || 40);
   if (v == 'engine' && parts.cowl && !S.cowl) change('cowl', 1);
-  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v == v);
-  hover(null);
+  mark(v); hover(null);
 }
 function focusCtl(id) {
-  if (innerWidth <= 1000) drawer(false);   // the drawer would cover the control
+  if (innerWidth <= 700) drawer(false);   // the drawer would cover the control
   const o = parts[id].objs[0], box = new THREE.Box3().setFromObject(o), c = box.getCenter(V(0, 0, 0)), s = box.getSize(V(0, 0, 0)).length(), out = CTL[id].where == 'out';
   if (out) { const d = V(c.x < -.05 ? -1 : c.x > .05 ? 1 : -.7, .7, -1).normalize().multiplyScalar(max(1.6, s * 1.6)); fly(0, c.clone().add(d).toArray(), c.toArray()); }
   else { const eye = V(c.x < 0 ? -ship.eye[0] : ship.eye[0], ship.eye[1], ship.eye[2]); if (id.startsWith('seat')) eye.set(0, 1.75, .75); if (id == 'fuelValve') eye.x = 0; const L = eye.distanceTo(c); fly(1, c.clone().lerp(eye, clamp(max(.26, s * 1.9) / L, 0, .92)).toArray(), c.toArray(), 50);
     ray.set(C.pos, c.clone().sub(C.pos).normalize()); const yoke = id == 'roll' || id == 'pitch', hit = ray.intersectObject(yokes, true)[0];
     if (yoke) showYokes(true); else if (hit && hit.distance < C.pos.distanceTo(c)) showYokes(false); }
-  C.view = ''; for (const b of $('views').children) b.setAttribute('aria-pressed', false);
+  C.view = ''; mark();
 }
 
 // ---- picking and pointer
@@ -120,8 +125,9 @@ function tip(e) {
   const c = CTL[hot]; $('tipName').textContent = c.name; $('tipVal').textContent = c.type == 'gauge' ? '' : fmtCtl(c);
   if (e) { const r = holder.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; t.style.left = clamp(x + 16, 8, r.width - t.offsetWidth - 8) + 'px'; t.style.top = (y + 26 + t.offsetHeight > r.height ? y - t.offsetHeight - 14 : y + 20) + 'px'; }
 }
+let cardT; const cardOff = ms => { clearTimeout(cardT); cardT = setTimeout(() => { if ($('card').matches(':hover,:focus-within')) cardOff(3000); else $('card').classList.add('gone'); }, ms); };
 function show(id) {
-  sel = id; const c = CTL[id], g = c.type == 'gauge';
+  sel = id; $('card').classList.remove('gone'); cardOff(9000); const c = CTL[id], g = c.type == 'gauge';
   $('cName').textContent = c.name; $('cVal').textContent = g ? '' : fmtCtl(c); $('cInfo').textContent = S.note || c.info || '';
   $('minus').hidden = g || c.type == 'push'; $('plus').hidden = g; $('plus').textContent = c.type == 'push' ? 'Press' : '+'; $('plus').setAttribute('aria-label', c.type == 'push' ? 'Press ' + c.name : 'Next: ' + c.name); $('minus').setAttribute('aria-label', 'Previous: ' + c.name);
 }
@@ -138,7 +144,7 @@ cv.addEventListener('pointerdown', e => {
   const id = pick(e); hover(id); tip(e); drag = { id, x: e.clientX, y: e.clientY, moved: 0, acc: 0, b: e.button, v0: S[id], p0: S.pitch };
 });
 const spread = () => { const [a, b] = [...touches.values()]; return hypot(a[0] - b[0], a[1] - b[1]); };
-const zoom = k => { if (Walk.on) return; C.anim = null; if (C.in) C.fov = clamp(C.fov * k, 12, 100); else C.r = clamp(C.r * k, .7, 38); };
+const zoom = k => { if (Walk.on) return; if (Free.on) return Free.zoom(k); C.anim = null; if (C.in) C.fov = clamp(C.fov * k, 12, 100); else C.r = clamp(C.r * k, .7, 38); };
 cv.addEventListener('pointermove', e => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (!drag) { lastMove = e; return; }
@@ -151,8 +157,9 @@ cv.addEventListener('pointermove', e => {
     else { const n = -dy + dx, k = c.wrap || c.id == 'baro' ? Math.trunc(n / 7) * c.step : n / 170 * (c.max - c.min); setCtl(c.id, drag.v0 + k); }
     dirty = true; show(c.id); tip(e); return;
   }
-  const mx = dx - (drag.lx || 0), my = dy - (drag.ly || 0); drag.lx = dx; drag.ly = dy; C.anim = null;
-  if (Walk.on) Walk.look(mx, my);
+  const way = e.pointerType == 'touch' ? 1 : -1, mx = way * (dx - (drag.lx || 0)), my = way * (dy - (drag.ly || 0));   // a mouse turns the view the way it moves, a finger pulls the picture along
+  drag.lx = dx; drag.ly = dy; C.anim = null;
+  if (Walk.on) Walk.look(mx, my); else if (Free.on) Free.look(mx, my);
   else if (C.in) { const k = C.fov / cv.clientHeight * RD * 1.2; C.yaw += mx * k; C.pitch = clamp(C.pitch + my * k, -1.45, 1.45); }
   else { C.th -= mx * .006; C.ph = clamp(C.ph - my * .006, .08, 1.75); }
 });
@@ -188,20 +195,22 @@ function mix() {
 }
 
 // ---- panels
-$('views').onclick = e => { const v = e.target.dataset.v; if (v) go(v); };
+$('views').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) $('viewBox').hidePopover(); if (v == 'free') setCam(v); else if (v) go(v); };
 $('minus').onclick = () => sel && act(sel, -1); $('plus').onclick = () => sel && act(sel, 1);
-$('night').onclick = () => setNight(!night);
-$('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', soundOn); startAudio(); ac?.resume(); };
-const showYokes = v => { yokes.visible = v; $('yokesBtn').setAttribute('aria-pressed', !v); renderer.shadowMap.needsUpdate = true; }; $('yokesBtn').onclick = () => showYokes(!yokes.visible);
+const setSound = v => { soundOn = v; startAudio(); ac?.resume(); };
+const showYokes = v => { yokes.visible = v; renderer.shadowMap.needsUpdate = true; };
 let groups = [], rows = [];
 $('all').onclick = e => { const id = e.target.closest('.row')?.dataset.id; if (!id) return; if (e.target.dataset.go) { focusCtl(id); show(id); } else if (e.target.dataset.d) act(id, +e.target.dataset.d); };
 $('find').oninput = () => { const q = $('find').value.trim().toLowerCase(); let any = 0; for (const { r, c } of rows) any += !(r.hidden = !(c.name + ' ' + c.grp).toLowerCase().includes(q)); $('all').querySelectorAll('h3').forEach((h, i) => { h.hidden = !rows.some(x => x.c.grp == groups[i] && !x.r.hidden); }); $('none').hidden = !!any; };
 $('steps').onclick = e => { const id = e.target.dataset.id; if (id) { focusCtl(id); show(id); } };
 const tab = t => { for (const k of ['check', 'list']) { $(k + 'Tab').setAttribute('aria-selected', k == t); $(k + 'Pane').hidden = k != t; } };
 $('checkTab').onclick = () => tab('check'); $('listTab').onclick = () => tab('list');
-const drawer = o => { document.body.classList.toggle('open', o); $('menu').setAttribute('aria-expanded', o); };
-$('menu').onclick = () => drawer(!document.body.classList.contains('open')); drawer(innerWidth > 1000);
-addEventListener('keydown', e => { if (e.target.tagName == 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return; const v = Object.keys(VIEWS)[+e.key - 1]; if (v) go(v); });
+const drawer = o => { document.body.classList.toggle('open', o); $('listBtn').setAttribute('aria-expanded', o); };
+$('listBtn').onclick = () => drawer(!document.body.classList.contains('open'));
+let hintT; const say = (t, ms = 9000) => { $('hint').textContent = t; $('hint').hidden = !t; clearTimeout(hintT); if (t) hintT = setTimeout(() => say(''), ms); };   // one short line that goes away by itself
+let idleT; const awake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); };   // in flight the icons and the mouse pointer hide when the mouse rests
+for (const n of ['pointermove', 'pointerdown']) addEventListener(n, awake); awake();
+addEventListener('keydown', e => { if (e.target.tagName == 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return; const v = Object.keys(VIEWS)[+e.key - 1]; if (v) go(v); });
 
 // ---- airplane choice
 let shown = {};
@@ -216,19 +225,18 @@ function use(id) {
     ship.pickIn = [...new Set(ids.filter(id => CTL[id].where != 'out').flatMap(id => parts[id].objs))]; ship.pickOut = ids.filter(out).flatMap(id => parts[id].out || parts[id].objs);
   }
   scene.add(air); air.add(fill); fill.position.set(...ship.fill);
-  $('views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v.t}</button>`).join('');
+  $('views').innerHTML = Object.entries(VIEWS).map(([k, v], i) => `<button data-v="${k}">${v.t}<kbd>${i < 9 ? i + 1 : ''}</kbd></button>`).join('') + '<button data-v="free">Free camera<kbd>V</kbd></button>';
   const list = CONTROLS.filter(c => has(c)); groups = [...new Set(list.map(c => c.grp))];
   $('all').innerHTML = groups.map(g => `<h3>${g}</h3>` + list.filter(c => c.grp == g).map(c => `<div class="row" data-id="${c.id}"><button class="nm" data-go="1">${c.name}</button><output></output>${c.type == 'push' ? '<button data-d="1" class="one">Press</button>' : `<button data-d="-1" aria-label="${c.name}, previous">−</button><button data-d="1" aria-label="${c.name}, next">+</button>`}</div>`).join('')).join('');
   rows = [...document.querySelectorAll('.row')].map(r => ({ r, c: CTL[r.dataset.id], o: r.querySelector('output') }));
   $('steps').innerHTML = CHECKLIST[id].map(([t, k]) => `<li><button data-id="${k}">${t}</button></li>`).join(''); $('find').value = ''; $('none').hidden = true;
-  $('yokesBtn').textContent = 'Hide ' + ship.yokeName; $('plane').value = id; cv.setAttribute('aria-label', `Interactive 3D ${Plane.now.name}. Every control is also in the All controls list.`);
-  sel = null; $('minus').hidden = $('plus').hidden = true; $('cName').textContent = Plane.now.name; $('cVal').textContent = ''; $('cInfo').textContent = CARD; dirty = true; renderer.shadowMap.needsUpdate = true;
+  cv.setAttribute('aria-label', `Interactive 3D ${Plane.now.name}. Every control is also in the All controls list.`);
+  sel = null; $('card').classList.add('gone'); dirty = true; renderer.shadowMap.needsUpdate = true;
   for (const c of CONTROLS) if (has(c)) console.assert(parts[c.id]?.objs.length, 'control has no 3D part: ' + c.id);
 }
-const CARD = $('cInfo').textContent;
 
 // ---- flight
-function setCam(name) { if (name == 'cockpit') return go('ahead'); camMode = name; C.view = ''; fly(0, ...ship.chase); for (const b of $('views').children) b.setAttribute('aria-pressed', false); }
+function setCam(name) { if (name == 'cockpit') return go('ahead'); if (name == 'free') return Free.start(); camMode = name; C.view = ''; fly(0, ...ship.chase); mark(); }
 const WARM = { batt: 1, alt: 1, ign: 3, mixture: 1, bcn: 1, nav: 1, strobe: 1, vol1: .6, nmhz1: 113, adfOn: 2, xpdr: 3, pbrk: 0, running: true, oilT: 72, oilP: 60, suction: 5, gyro: 1, amps: 4 };
 function start(where, { engine } = {}) {
   resetSystems();
@@ -263,16 +271,16 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = min(.1, (now - tl) / 1000); tl = now;
   const noteWas = S.note, igWas = S.ign; const flying = FlightUI.mode == 'fly', go1 = !FlightUI.paused;
   if (go1) { S.ias = flying ? F.ias : 0; step(dt); if (flying) { stepFlight(dt, World); if (F.crashed) S.running = false; } pose(dt); for (const f of live.list) f(dt); }
-  FlightUI.update(dt); moveWorld(dt); if (go1) Walk.update(dt);
+  FlightUI.update(dt); moveWorld(dt); if (go1) { Walk.update(dt); Free.update(dt); } if (FlightUI.home && !calm && !C.anim) C.th += dt * .06;
   if (go1) S.propAngle += S.rpm / Plane.now.gear * PI / 30 * dt; prop.rotation.z = -S.propAngle; const bl = smooth(250, 900, S.rpm / Plane.now.gear); propBlur.material.opacity = bl * (C.in ? .07 : .2); for (const b of prop.children) if (b.geometry.attributes.uv && b.material.map) { b.material.transparent = bl > 0; b.material.opacity = 1 - bl * .94; }
   { // engine tremble, and the shudder of air breaking away near the stall
     const k = S.running ? .0006 * (1 - S.rpm / Plane.now.gear / 4000) : 0, b = calm || F.onGround ? 0 : clamp((F.stall - .1) / .6) * .0035;
     air.position.set(0, sin(S.t * 71) * (k + b), 0); air.rotation.z = sin(S.t * 53) * (k * .8 + b);
   }
   glowLamps(); if ((slow += dt) > .15) {
-    slow = 0; mix(); let n = 0; [...$('steps').children].forEach((li, i) => { const ok = !!CHECKLIST[ship.id][i][2](); n += ok; li.classList.toggle('ok', ok); }); $('prog').textContent = `${n} of ${CHECKLIST[ship.id].length} done`;
+    slow = 0; mix(); let n = 0; [...$('steps').children].forEach((li, i) => { const ok = !!CHECKLIST[ship.id][i][2](); n += ok; li.classList.toggle('ok', ok); }); $('prog').textContent = `${n} of ${CHECKLIST[ship.id].length}`;
     if ((S.note != noteWas || S.ign != igWas) && sel) show(sel); for (const { c, o } of rows) { const s = c.type == 'push' ? '' : fmtCtl(c); if (o.textContent != s) o.textContent = s; }
-    if (sel && CTL[sel].type != 'gauge') $('cVal').textContent = fmtCtl(CTL[sel]); $('rpm').textContent = Math.round(S.rpm / 10) * 10; for (const s of screens) { const o = s.on ? !!s.on() : 1; if (o != s.was) { s.was = o; dirty = true; } }
+    if (sel && CTL[sel].type != 'gauge') $('cVal').textContent = fmtCtl(CTL[sel]); for (const s of screens) { const o = s.on ? !!s.on() : 1; if (o != s.was) { s.was = o; dirty = true; } }
     if (S.note && S.note != frame.note && sel) $('cInfo').textContent = S.note; frame.note = S.note;
   }
   if (dirty) { dirty = false; for (const s of screens) s.t.redraw(); }
@@ -284,5 +292,5 @@ function frame(now) {
 const ro = new ResizeObserver(() => { const w = holder.clientWidth, h = holder.clientHeight; if (!w || !h) return; const was = cam.aspect; renderer.setSize(w, h); Fx.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (C.view && abs(was - cam.aspect) > .15) { go(C.view); C.anim = null; } }); ro.observe(holder);
 
 window.claude?.hot?.snapshot?.(() => ({ v: Object.fromEntries(Object.entries(S).filter(([, v]) => typeof v != 'object')), view: C.view, night, plane: ship.id }));
-const boot = d => { use(MODELS[d?.plane] || d?.plane == 'at3' ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use }); Walk.init({ getIn: () => go('ahead'), begin: () => { C.anim = null; C.in = 0; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; for (const b of $('views').children) b.setAttribute('aria-pressed', false); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; $('load').remove(); requestAnimationFrame(frame); };
+const boot = d => { use(MODELS[d?.plane] || d?.plane == 'at3' ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use, look: () => go('walk') }); Free.init(); Walk.init({ getIn: () => go('ahead'), begin: () => { Free.stop(); C.anim = null; C.in = 0; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; mark(); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; if (!d?.v) FlightUI.menu(); $('load').remove(); requestAnimationFrame(frame); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

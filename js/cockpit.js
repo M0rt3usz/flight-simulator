@@ -453,10 +453,10 @@ model('c152', {
   eye: [.2, 1.68, 1.1], fill: [0, 1.78, 1.25], chase: [[0, 3.6, 13.5], [0, 1.5, 1.6]], centre: [0, 1.4, 1.8], yokeName: 'yokes',
   solid: [[-.55, .55, -1.1, 3], [-.3, .3, 3, 6.25], [-1.55, 1.55, 5, 6], [-1.3, 1.3, .95, 1.5], [-1.75, 1.75, .5, 1]],
   pose(p) {
-    const el = -(p.pitch > 0 ? 25 : 18) * p.pitch * RD, r = p.roll, f = S.flapPos / 30;
+    const el = -(p.pitch > 0 ? 25 : 18) * p.pitch * RD, r = p.roll;
     for (const e of elevators) e.turn(el); tabs[0].turn(p.trim * 15 * RD);
     surfaces.ailR.turn(-r * (r > 0 ? 20 : 15) * RD); surfaces.ailL.turn(r * (r < 0 ? 20 : 15) * RD); rudder.turn(p.rudder * 23 * RD); nose.rotation.y = -p.rudder * 10 * RD;
-    for (const o of surfaces.flaps) { o.turn(S.flapPos * RD); o.position.set(o.base.x, o.base.y - .035 * f, o.base.z + .13 * pow(f, .6)); }
+    for (const o of surfaces.flaps) o.set(S.flapPos);
   },
   views: {
     walk: { t: 'Walk-around', in: 0, p: [-5.6, 2.35, -5.4], a: [.1, 1.2, 1.9] },

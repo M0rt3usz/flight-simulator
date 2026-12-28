@@ -1,8 +1,8 @@
 // On foot: a person walks round the stopped airplane in world coordinates; place() hands the camera over in the airplane's frame.
 const Walk = (() => {
   const EYE = 1.68, R = .28, SLOW = 1.9, RUN = 4.6, FOV = 62, DEG = Math.PI / 180;
-  const w = { on: false, x: 0, z: 0, yaw: 0, pitch: 0, dist: 0, init, can, start, stop, update, look, place, move, spot, boxes };
-  const down = new Set(), stick = { x: 0, y: 0 }; let api, btn, hint;
+  const w = { on: false, x: 0, z: 0, yaw: 0, pitch: 0, dist: 0, stick: { x: 0, y: 0 }, init, can, start, stop, update, look, place, move, spot, boxes };
+  const down = new Set(), stick = w.stick; let api, btn, touch;
 
   // ---- movement, plain numbers. A solid is an upright box: centre x, z, half sizes hx, hz, turned by ry like three.js rotation.y
   function boxes(list, x, z, hdg) {                                  // an airplane's own boxes, set down in the world
@@ -42,11 +42,9 @@ const Walk = (() => {
   const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], ShiftLeft: [0, 0], ShiftRight: [0, 0] };
   function can() { return F.onGround && F.gs < 1 && !F.crashed; }
   function init(a) {
-    api = a; const touch = matchMedia('(pointer: coarse)').matches, stage = document.getElementById('stage');
-    btn = document.getElementById('walkBtn'); btn.onclick = () => w.on ? api.getIn() : start();
-    hint = document.createElement('section'); hint.id = 'walkHint'; hint.hidden = true; hint.setAttribute('aria-label', 'On foot');
-    hint.innerHTML = `<p>${touch ? 'Stick to walk, drag to look around.' : 'W A S D or arrows to walk, Shift to run, drag to look. E gets you back in.'}</p><button>Get in</button>`;
-    hint.lastChild.onclick = () => api.getIn(); stage.append(hint);
+    api = a; touch = matchMedia('(pointer: coarse)').matches; const stage = document.getElementById('stage');
+    btn = document.getElementById('walkBtn'); btn.onclick = () => { document.getElementById('viewBox').hidePopover(); w.on ? api.getIn() : start(); };
+    btn.textContent = 'Get out and walk';
     if (touch) {
       const st = document.createElement('div'); st.id = 'walkStick'; st.setAttribute('role', 'application'); st.setAttribute('aria-label', 'Walking stick'); st.innerHTML = '<i></i>'; stage.append(st);
       const set = (x, y) => { stick.x = x; stick.y = y; st.firstChild.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
@@ -67,7 +65,7 @@ const Walk = (() => {
     Object.assign(w, p, { on: true, dist: 0, yaw: Math.atan2(p.x - t.x, p.z - t.z), pitch: Math.atan2(t.y - y, Math.hypot(t.x - p.x, t.z - p.z)) }); show();
   }
   function stop() { if (!w.on) return; w.on = false; down.clear(); show(); }
-  function show() { document.body.classList.toggle('walking', w.on); hint.hidden = !w.on; btn.setAttribute('aria-pressed', w.on); }
+  function show() { document.body.classList.toggle('walking', w.on); btn.setAttribute('aria-pressed', w.on); btn.textContent = w.on ? 'Get back in' : 'Get out and walk'; say(!w.on ? '' : touch ? 'Stick to walk, drag to look around' : 'W A S D to walk, Shift to run, E to get back in'); }
   function update(dt) {
     const ok = w.on || can(); if (btn.disabled == ok) { btn.disabled = !ok; btn.title = ok ? '' : 'Stop the airplane on the ground first'; }
     if (!w.on) return;

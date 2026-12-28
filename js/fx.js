@@ -5,7 +5,6 @@ const Fx = (() => {
   const fx = { size, draw, cut, ao: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches };   // blur stays off for people who ask for reduced motion
   let A, B, O, was = null, wasP = null, mode = '';
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
-  const nobody = new THREE.PerspectiveCamera(); nobody.position.y = 1e7; nobody.layers.set(1);   // sees nothing, so a render with it only refreshes the airplane's shadow
   const mat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;\n' + fragmentShader });
 
@@ -54,11 +53,11 @@ const Fx = (() => {
   const eye = new THREE.Matrix4(), M = new THREE.Matrix4();
   function draw(inside, dt) {
     if (!A) return;                                                   // a hidden page has no size yet
-    if (renderer.shadowMap.needsUpdate) { renderer.setRenderTarget(null); renderer.autoClear = false; renderer.render(scene, nobody); }
+    Light.shadows();
     const near = inside ? .4 : clamp(cam.position.length() * .05, .06, .5);
     renderer.setRenderTarget(A); layer(0, near, 4e4, true);
     // Where was this point of the world one frame ago? From the seat only the airplane's own movement counts, so looking around keeps the view clear.
-    const now = inside ? 'in' : camMode; eye.copy(cam.matrixWorldInverse); if (now != mode || C.anim || wasP && wasP.distanceTo(P0) > 12) cut(); mode = now;
+    const now = inside ? 'in' : Free.on ? 'free' : camMode; eye.copy(cam.matrixWorldInverse); if (now != mode || C.anim || wasP && wasP.distanceTo(P0) > 12) cut(); mode = now;
     const go = fx.blur && was && dt > 0 && FlightUI.mode == 'fly' && !FlightUI.paused && !Walk.on; blurM.uniforms.k.value = go ? min(2, .02 / dt) : 0;   // a shutter open for 1/50 s at any frame rate
     if (go) M.copy(cam.projectionMatrix).multiply(inside ? eye : was.eye).multiply(was.land).multiply(tmpM.copy(eye).multiply(land.matrixWorld).invert()).multiply(cam.projectionMatrixInverse), blurM.uniforms.M.value.copy(M);
     was ||= { eye: new THREE.Matrix4(), land: new THREE.Matrix4() }; was.eye.copy(eye); was.land.copy(land.matrixWorld); (wasP ||= V(0, 0, 0)).copy(P0);

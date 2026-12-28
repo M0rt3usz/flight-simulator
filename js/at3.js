@@ -187,7 +187,7 @@ function buildAT3() {
     solid: [[-.55, .55, -1.33, 2.3], [-.3, .3, 2.3, 4.95], [-1.3, 1.3, 3.9, 4.8], [-3.82, 3.82, .42, 1.78], [-.88, .88, -1.14, -.98]],
     pose(p) {
       const r = p.roll; stab.turn(-(p.pitch > 0 ? 12 : 10) * p.pitch * RD); for (const t of tabs) t.turn((8 * p.trim - 10 * p.pitch) * RD);
-      ail.R.turn(-r * (r > 0 ? 20 : 15) * RD); ail.L.turn(r * (r < 0 ? 20 : 15) * RD); rudder.turn(p.rudder * 30 * RD); nose.rotation.y = -p.rudder * 10 * RD; for (const f of flaps) f.turn(S.flapPos * RD);
+      ail.R.turn(-r * (r > 0 ? 20 : 15) * RD); ail.L.turn(r * (r < 0 ? 20 : 15) * RD); rudder.turn(p.rudder * 30 * RD); nose.rotation.y = -p.rudder * 10 * RD; for (const f of flaps) f.set(S.flapPos);
     },
     views: {
       walk: { t: 'Walk-around', in: 0, p: [-4.9, 2.2, -4.9], a: [.1, .95, 1.5] },
