@@ -38,7 +38,9 @@ const pmrem = new THREE.PMREMGenerator(renderer), envs = [0, 1].map(n => {
 const land = World.group; scene.add(land);   // the airplane stays at the origin and the world moves, so cockpit picking and cameras never change
 const fill = new THREE.PointLight(0xfff4e4, 0, 2.6, 1); fill.layers.enableAll();
 
+const LAMPS = ['batt', 'nav', 'strobe', 'bcn', 'land', 'taxi'], lampsOn = v => { for (const k of LAMPS) S[k] = +v; dirty = true; };
 function setNight(n) {
+  if (n) lampsOn(1); else if (night) { if (S.running) S.land = S.taxi = 0; else lampsOn(0); }   // at night the airplane stands and flies with its lights on
   night = n; skyMat.uniforms.night.value = +n; scene.environment = envs[+n]; sun.color.set(n ? 0x8fa6d8 : 0xfff0da); sun.intensity = n ? .22 : 4.3;
   renderer.toneMappingExposure = n ? 1.7 : .82; scene.fog = new THREE.Fog(0, 1500, n ? 22000 : 25000); n ? scene.fog.color.setRGB(.314, .333, .416, THREE.SRGBColorSpace) : scene.fog.color.setRGB(.768, .805, .843, THREE.SRGBColorSpace);   // screen values of the sky at the horizon: three adds fog after tone mapping
   World.setNight(n); renderer.shadowMap.needsUpdate = true;
@@ -87,6 +89,7 @@ function fly(inside, p, a, f) {
 }
 const mark = v => { for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v == v); };
 function go(v) {
+  if (yokes.auto) { yokes.auto = false; showYokes(true); }   // hidden for a moment to show a control behind them
   const w = VIEWS[v]; C.view = v; camMode = 'chase'; fly(w.in, w.p, w.a, w.f || 40);
   if (v == 'engine' && parts.cowl && !S.cowl) change('cowl', 1);
   mark(v); hover(null);
@@ -97,7 +100,7 @@ function focusCtl(id) {
   if (out) { const d = V(c.x < -.05 ? -1 : c.x > .05 ? 1 : -.7, .7, -1).normalize().multiplyScalar(max(1.6, s * 1.6)); fly(0, c.clone().add(d).toArray(), c.toArray()); }
   else { const eye = V(c.x < 0 ? -ship.eye[0] : ship.eye[0], ship.eye[1], ship.eye[2]); if (id.startsWith('seat')) eye.set(0, 1.75, .75); if (id == 'fuelValve') eye.x = 0; const L = eye.distanceTo(c); fly(1, c.clone().lerp(eye, clamp(max(.26, s * 1.9) / L, 0, .92)).toArray(), c.toArray(), 50);
     ray.set(C.pos, c.clone().sub(C.pos).normalize()); const yoke = id == 'roll' || id == 'pitch', hit = ray.intersectObject(yokes, true)[0];
-    if (yoke) showYokes(true); else if (hit && hit.distance < C.pos.distanceTo(c)) showYokes(false); }
+    if (yoke) showYokes(true); else if (hit && hit.distance < C.pos.distanceTo(c)) { showYokes(false); yokes.auto = true; } }
   C.view = ''; mark();
 }
 
@@ -163,6 +166,8 @@ cv.addEventListener('pointermove', e => {
   else if (C.in) { const k = C.fov / cv.clientHeight * RD * 1.2; C.yaw += mx * k; C.pitch = clamp(C.pitch + my * k, -1.45, 1.45); }
   else { C.th -= mx * .006; C.ph = clamp(C.ph - my * .006, .08, 1.75); }
 });
+// a press that ended somewhere else, such as behind a menu, must not go on as a drag
+addEventListener('pointermove', e => { if (drag && e.pointerType == 'mouse' && !e.buttons) { touches.clear(); drag = null; } }, true);
 const up = e => {
   touches.delete(e.pointerId); if (e.type == 'pointerup' && drag && !drag.pinch && drag.moved < 5 && drag.id) { act(drag.id, drag.b == 2 || e.shiftKey ? -1 : 1, true); }
   if (!touches.size) { drag = null; if (e.pointerType == 'touch') hover(null); }
@@ -242,6 +247,7 @@ function start(where, { engine } = {}) {
   resetSystems();
   const r = resetFlight(where == 'explore' ? 'ramp' : where); if (where != 'explore') S.chocks = 0;
   if (engine) Object.assign(S, WARM, r, { rpm: r.rpm || Plane.now.rpm.idle, dgSet: F.hdg, dgWas: F.hdg, dgHdg: F.hdg, dgDrift: 0 });
+  if (night) lampsOn(1);
   parts.chocks.objs[0].visible = where == 'explore';   // left behind on the ramp
   dirty = true; moveWorld(0); renderer.shadowMap.needsUpdate = true; go(where == 'explore' ? 'walk' : 'ahead'); C.anim = null;
 }
@@ -252,9 +258,9 @@ function pose(dt) {
   let moved = false;
   for (const id in parts) {
     const c = CTL[id]; if (c.type == 'gauge') continue;
-    const v = S[id]; let s = shown[id] ?? v; if (id in shown && abs(s - v) < 1e-4 && s == v) continue;
+    const v = S[id], k = FlightUI.stick(id); let s = shown[id] ?? v; if (id in shown && abs(s - v) < 1e-4 && s == v && parts[id].at === (k ?? s)) continue;
     s = c.wrap || calm || abs(s - v) < 2e-3 ? v : s + (v - s) * (1 - Math.exp(-dt * (/door|cowl|cap|Cover|chocks|glove/.test(id) ? 4 : 16)));
-    shown[id] = s; for (const p of parts[id].poses) p(s); moved = true;
+    shown[id] = s; parts[id].at = k ?? s; for (const p of parts[id].poses) p(k ?? s); moved = true;
   }
   ship.pose(shown);
   if (moved || S.rpm || S.flapPos != shWas) renderer.shadowMap.needsUpdate = true; shWas = S.flapPos;

@@ -398,7 +398,7 @@ for (const s of [-1, 1]) {
   const em = label('Cessna', .009, { font: 'italic 700 44px Arial', fg: '#6b1016' }); em.position.set(0, -.002, .0195); y.add(em);
   for (const k of [-1, 1]) { y.add(mesh(ball(.0128), M.black, k * .138, .098, .012)); for (let i = 0; i < 4; i++) y.add(mesh(ring(.0122, .0016, 16), M.blackMatte, k * (.1435 - i * .0004), .03 + i * .013, .006, PI / 2)); }
   if (s < 0) y.add(mesh(cylZ(.005, .006), M.redPlastic, -.138, .092, -.004));
-  bind('roll', y, () => { y.rotation.z = -S.roll * 1.2; }); (parts.pitch ??= { objs: [], poses: [] }).poses.push(v => { y.position.z = .69 + .075 * v; });
+  bind('roll', y, v => { y.rotation.z = -v * 1.2; }); (parts.pitch ??= { objs: [], poses: [] }).poses.push(v => { y.position.z = .69 + .075 * v; });
 }
 parts.pitch.objs = parts.roll.objs;
 
@@ -438,7 +438,7 @@ const dialCompass = (id, x, y, z, up) => {   // up = 1 hangs from a stalk, -1 st
   const on = oat.needle(.8, .04, orangeMat); live.push(() => on((15 - live.F.pos.y * .0065) * 2.6)); oat.hub(); cab.add(at(oat, -.17, 1.86, .66, .25)); cab.add(rod([-.17, 1.86, .65], [-.17, 1.89, .55], .004, M.steel));
   const lens = std(0xf2ead2, .3, 0, { emissive: 0xffe2b0, emissiveIntensity: 0 }), dl = at(group(mesh(rbox(.14, .012, .09, .005), M.plastic), mesh(rbox(.10, .010, .06, .005), lens, 0, -.006, 0)), 0, 1.932, 1.35); cab.add(dl);
   const pl = new THREE.PointLight(0xffdfb0, 0, 3, 1.4); pl.position.set(0, 1.86, 1.35); cab.add(pl); live.push(() => { const o = S.dome && bus('cbInst'); lens.emissiveIntensity = o ? 2.5 : 0; pl.intensity = o ? .8 : 0; });
-  const flood = new THREE.PointLight(0xff5a3a, 0, 1.4, 1.2); flood.position.set(0, 1.85, 1.0); cab.add(flood); live.push(() => { flood.intensity = night && bus('cbInst') ? .7 * S.panelLt : 0; });
+  const flood = new THREE.PointLight(0xff5a3a, 0, 1.7, 1.2); flood.position.set(0, 1.6, 1.4); cab.add(flood); live.push(() => { flood.intensity = night && bus('cbInst') ? .4 * S.panelLt : 0; });
   for (const s of [-1, 1]) {
     const v = at(group(mesh(rbox(.30, .008, .13, .003, .012), M.headliner, 0, 0, .065), mesh(cylX(.005, .31), M.chrome)), s * .24, 1.925, .79); cab.add(v); bind('visor' + (s < 0 ? 'L' : 'R'), v, k => { v.rotation.x = k * 2.05; });
     const t = at(group(mesh(cylZ(.021, .07, 28), M.black, 0, 0, .02), mesh(ring(.021, .003, 28), M.chrome, 0, 0, .055), mesh(cylZ(.017, .002), M.blackMatte, 0, 0, .056)), s * .43, 1.875, .74); cab.add(t); bind('vent' + (s < 0 ? 'L' : 'R'), t, k => { t.position.z = .74 + .045 * k; });
@@ -463,7 +463,7 @@ model('c152', {
     side: { t: 'Side', in: 0, p: [-10.5, 1.9, 2.6], a: [0, 1.3, 2.6] },
     tail: { t: 'Tail', in: 0, p: [4.2, 2.9, 10.4], a: [0, 1.4, 3.2] },
     engine: { t: 'Engine', in: 0, p: [-1.7, 2.15, -1.9], a: [0, 1.1, -.35] },
-    ahead: { t: 'Look ahead', in: 1, p: [-.235, 1.735, 1.12], a: [-.225, 1.655, .3], f: 72 },
+    ahead: { t: 'Look ahead', in: 1, p: [-.235, 1.75, 1.36], a: [-.228, 1.61, .5], f: 76 },
     pilot: { t: 'Pilot seat', in: 1, p: [-.235, 1.735, 1.12], a: [-.17, 1.42, .3], f: 66 },
     copilot: { t: 'Right seat', in: 1, p: [.235, 1.735, 1.12], a: [.08, 1.40, .3], f: 66 },
     six: { t: 'Flight instruments', in: 1, p: [-.245, 1.455, .92], a: [-.245, 1.372, .47], f: 46 },

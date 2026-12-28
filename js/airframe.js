@@ -432,7 +432,7 @@ bind('cowl', cowlTop, v => { cowlTop.position.set(-.1 * v, .62 * v, -.05 * v); c
   const hole = surf((u, v) => { const p = f(u, v); return [-(p[0] + .0012), p[1] + .0012, p[2]]; }, 10, 10); cowlTop.add(mesh(hole, M.blackMatte), d);
   bind('oilDoor', d, v => d.turn(-1.5 * v));
 }
-const beam = (id, from, to) => { const sp = new THREE.SpotLight(0xfff0d0, 0, 260, id == 'land' ? .3 : .45, .5, 1.3); sp.position.set(...from); sp.target.position.set(...to); air.add(sp, sp.target); lamps[id][0].spot = sp; };
+const beam = (id, from, to) => { const sp = new THREE.SpotLight(0xfff0d0, 0, 260, id == 'land' ? .34 : .5, 1, 1.3); sp.position.set(...from); sp.target.position.set(...to); air.add(sp, sp.target); lamps[id][0].spot = sp; };
 // nose lamps
 for (const [id, x] of [['taxi', -.085], ['land', .045]]) {
   air.add(mesh(cylZ(.043, .05, 28, .025), M.chrome, x, .955, -.78)); lamp(id, air, cylZ(.041, .008, 28), x, .955, -.808, 0xfff3d6, 0, 1.1, 0xffffff);

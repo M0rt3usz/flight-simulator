@@ -1,9 +1,9 @@
 // Flying interface: start menu, keyboard, touch and gamepad input, readout, map, coaching and landing results.
 const FlightUI = (() => {
   const $ = id => document.getElementById(id), el = (tag, id, html = '', attr = {}) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; for (const k in attr) e.setAttribute(k, attr[k]); return e; };
-  const ui = { mode: 'explore', paused: false, home: false, init, update, menu, covers, wheel, steering: () => steering() };   // home: the start menu is open beside the parked airplane
+  const ui = { mode: 'explore', paused: false, home: false, init, update, menu, covers, wheel, steering: () => steering(), stick: id => steering() && id in aim.stick ? aim.stick[id] : null };   // home: the start menu is open beside the parked airplane
   let api, dlg, flight = null, stepNo = 0, coachText = '', coachT = 0, touches = 0, worst = null, landT = 0, shownEnd = false, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false;
-  const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {}, aim = { on: false, x: 0, y: 0, bank: 0, nose: 0, level: 3, hold: 0 };
+  const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {}, aim = { on: false, x: 0, y: 0, bank: 0, nose: 0, level: 3, hold: 0, stick: { roll: 0, pitch: 0 } };
   const WIND = { calm: [0, 0, 0], breezy: [4, 2, .25], gusty: [7, 5, .7] }; let wind = 'calm';
 
   const near = (h, tol) => abs(((F.hdg - h + 540) % 360) - 180) < tol;
@@ -118,12 +118,12 @@ const FlightUI = (() => {
 
   // Mouse steering: the airplane banks and tilts to where the pointer is, measured from the ring in the middle, and holds it there.
   const steering = () => opt.mouse && !touch && ui.mode == 'fly' && !Walk.on && !Free.on && drag?.id != 'roll';
-  const letGo = () => { aim.on = false; aim.x = aim.y = 0; $('aim')?.classList.remove('on'); };   // wings level until the pointer has been back in the ring
+  const letGo = () => { aim.on = false; aim.x = aim.y = 0; $('aim')?.classList.remove('on'); };   // wings level until the pointer moves again
   function point(e) {
     if (e.pointerType == 'touch' || !steering() || ui.paused) return;
     if (drag) { if (drag.moved >= 5) letGo(); return; }                                          // turning the view or moving a lever
     const r = $('stage').getBoundingClientRect(), far = v => { const d = clamp((abs(v) - .04) / .96); return sign(v) * d * (.35 + .65 * d); }, x = (e.clientX - r.left - r.width / 2) / r.height / .45, y = (e.clientY - r.top - r.height / 2) / r.height / .45;   // far: fine near the ring, a third of the angle at half way
-    if (!aim.on && hypot(x, y) > .25) return;
+    if (!aim.on && F.onGround && hypot(x, y) > .25) return;                                       // on the runway, straight ahead until the pointer has been at the ring
     if (!aim.on) { aim.on = true; $('aim').classList.add('on'); } aim.x = far(x); aim.y = far(y);
   }
   function wheel(dy) { if (!steering()) return false; if (!ui.paused) press('throttle', S.throttle - clamp(dy, -120, 120) * .0005); return true; }
@@ -139,13 +139,14 @@ const FlightUI = (() => {
     if (p > 0 && !direct && F.aglFt < 1000) goal.pitch *= clamp((16 - F.pitch) / 6);   // near the ground a held key stops at a climbing nose instead of pulling into a stall
     if (abs(S.rudder - axis.rudder) > .02) { handsOff = 2; axis.rudder = S.rudder; } handsOff -= dt;            // someone is dragging the pedals
     if (!y && handsOff < 0) goal.rudder = clamp(F.onGround ? (F.gs > 3 ? -F.turnRate * .09 : 0) : F.slip * .55, -.5, .5);   // idle feet damp swings and keep the ball centred
-    const steer = steering() && !gp;
+    const steer = steering();
     if (steer) {
       const q = 1 - Math.exp(-dt * 5), bend = 13 - 25 * max(0, F.stall - .4); aim.bank += (aim.x * 45 - aim.bank) * q; aim.nose += (aim.y * 13 - aim.nose) * q;
       const err = aim.level + min(aim.nose, bend) - F.pitch; aim.hold = F.onGround || p ? 0 : clamp(aim.hold + err * dt * .036, -.7, .7);   // bend: a stall coming on lowers the nose
       if (!p) goal.pitch = clamp(err * .08 - F.omega.x * 1.2 + aim.hold, -1, 1);
-      if (!r) goal.roll = clamp(((F.onGround ? 0 : aim.bank) - F.bank) * .03 + F.omega.z * .3, -1, 1);
+      if (!r) goal.roll = clamp(((F.onGround ? 0 : aim.bank) - F.bank) * .04 + F.omega.z * .3, -1, 1);
       if (!y && F.onGround) goal.rudder = clamp(aim.bank / 45 - F.turnRate * .09, -1, 1);
+      for (const [k, key, v] of [['roll', r, aim.bank / 45], ['pitch', p, aim.nose / 13]]) aim.stick[k] += ((key ? S[k] : v) - aim.stick[k]) * (1 - Math.exp(-dt * 14));   // the stick you see goes with the pointer; the surfaces show the small corrections that hold the angle
       direct = true; if (!br && F.onGround && S.throttle < .02 && F.gs < 45) br = .6;               // power all the way down also brakes
     }
     // a stick moved by the mouse stays where it was put until a key takes over or it is centred
@@ -175,7 +176,7 @@ const FlightUI = (() => {
     if (flight == 'ramp' && !S.running && F.airborneT == 0) { const n = todo(); t = S.note || 'Engine start. Next: ' + (n ? n[0].toLowerCase() : 'ignition to start') + '.'; aid = true; } else if (flight == 'ramp' && (S.pbrk || S.choke > .05) && S.running) aid = true;
     if (!S.running && F.airborneT > 2) t = 'The engine has stopped. Hold {glide} kt and glide to somewhere flat.';
     t = fill(t); if (touch) t = t.replace('Hold W for full power', 'Slide the power up').replace(/hold the down arrow gently/, 'pull the stick down gently').replace(/ with A and D/g, ' with L and R').replace(/ with T and G/, ' with the trim buttons').replace(/ \((F|S)\)/g, '').replace('hold B to brake', 'hold Brake').replace('C changes the camera', 'the camera icon changes the view').replace(', or press R to try it again', '');
-    if (opt.mouse && !touch) t = t.replace('Hold W for full power', 'Scroll up for full power').replace('Steer with A and D, or press X to steer with the mouse', 'Steer with the mouse').replace('hold the down arrow gently', 'move the mouse down a little').replace(/ with A and D/g, ' with the mouse').replace(' Trim with T and G so it holds by itself.', ' In the ring it flies level.').replace(' (S)', ' (scroll down)').replace(', and hold B to brake', '. It brakes by itself').replace('; hold B to brake', '; scroll down to brake').replace('press X to steer with the mouse', 'point where you want to go');
+    if (opt.mouse && !touch) t = t.replace('Hold W for full power', 'Scroll up for full power').replace('Steer with A and D, or press X to steer with the mouse', 'Keep the pointer in the ring to go straight').replace('hold the down arrow gently', 'move the mouse down a little').replace(/ with A and D/g, ' with the mouse').replace(' Trim with T and G so it holds by itself.', ' In the ring it flies level.').replace(' (S)', ' (scroll down)').replace(', and hold B to brake', '. It brakes by itself').replace('; hold B to brake', '; scroll down to brake').replace('press X to steer with the mouse', 'point where you want to go');
     if (t != coachText) { coachText = t; $('coach').firstChild.textContent = t; coachT = performance.now() + 4500 + t.length * 55; } $('coach').classList.toggle('gone', !aid && performance.now() > coachT); $('coach').hidden = !t; for (const b of $('coach').querySelectorAll('button')) b.hidden = !aid;
   }
   function landing() {

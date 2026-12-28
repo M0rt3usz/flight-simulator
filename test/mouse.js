@@ -8,7 +8,7 @@
   const note = (n, x = '') => log.push(`${n}: ias ${F.ias | 0} agl ${F.aglFt | 0} pitch ${F.pitch.toFixed(1)} bank ${F.bank.toFixed(1)} hdg ${F.hdg | 0} z ${F.pos.z.toFixed(0)} ${x} ${F.crashed}`);
   const begin = async f => { document.querySelector('#flyBtn').click(); const c = document.querySelector('[name=mouse]'); if (!c.checked) c.click(); document.querySelector(`[data-f=${f}]`).click(); await W(300); FlightUI.paused = true; };
   const dh = h => ((h - F.hdg + 540) % 360) - 180, line = g => Math.max(-.6, Math.min(.6, (-120 - F.pos.z) * g - F.vel.z * g * 5 + dh(130) * .012));
-  await begin('takeoff'); at(1, .9); fly(2, () => {}); log.push('pointer outside the ring at the start, bank asked for: ' + S.rudder.toFixed(2));
+  await begin('takeoff'); FlightUI.paused = false; at(1, .9); fly(2, () => {}); log.push('pointer outside the ring at the start, bank asked for: ' + S.rudder.toFixed(2));
   at(0, 0); for (let i = 0; i < 25; i++) scroll(-100); let off = 0, up = 0;
   fly(40, () => { if (F.onGround) off = Math.max(off, Math.abs(F.pos.z + 120)); else up ||= F.pos.x + 480; at(inv(F.onGround ? line(.02) : 0), F.ias > Plane.now.v.rotate ? inv(.45) : 0); return F.aglFt < 600; }); note('take-off', `run ${up | 0} m, off the line ${off.toFixed(1)} m`);
   for (const [b, p] of [[20, 0], [5, 0], [-30, 0], [0, 0], [0, 3], [0, -3]]) { at(inv(b / 45), inv(p / 13)); fly(8, () => {}); let e = 0, q = 0; fly(4, () => { e = Math.max(e, Math.abs(F.bank - b)); q = Math.max(q, Math.abs(F.pitch - 3 - p)); }); note(`asked for bank ${b}, nose ${3 + p}`, `worst error ${e.toFixed(1)} and ${q.toFixed(1)}`); }

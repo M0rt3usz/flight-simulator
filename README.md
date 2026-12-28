@@ -40,7 +40,7 @@ node test/flight.test.js
 node test/walk.test.js
 ```
 
-`test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/fly.js` are pasted into the page's console.
+`test/pick.js`, `test/keys.js`, `test/mouse.js`, `test/bank.js` and `test/fly.js` are pasted into the page's console.
 
 ## How it is put together
 

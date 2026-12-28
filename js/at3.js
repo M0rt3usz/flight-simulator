@@ -124,7 +124,7 @@ function buildAT3() {
     }
     const st = at(group(rod([0, 0, 0], [0, .16, -.02], .011, M.steel), rod([0, .16, -.02], [0, .31, .02], .011, M.steel), mesh(rbox(.034, .115, .036, .014), M.black, 0, .365, .028, .12), mesh(rbox(.036, .02, .038, .008), M.redPlastic, 0, .43, .036, .12), mesh(cylZ(.006, .008), M.redPlastic, 0, .405, .010)), x, .60, .80);   // stick
     for (let i = 0; i < 4; i++) st.add(mesh(rbox(.036, .003, .038, .001), M.blackMatte, 0, .33 + i * .02, .0235 + i * .0022, .12)); yokes.add(st); cab.add(mesh(lathe([[.05, 0], [.045, .02], [.02, .05], [.012, .06]], 24), M.rubber, x, .610, .80));
-    bind('roll', st, () => { st.rotation.z = -S.roll * .30; }); (parts.pitch ??= { objs: [], poses: [] }).poses.push(v => { st.rotation.x = .24 * v; });
+    bind('roll', st, v => { st.rotation.z = -v * .30; }); (parts.pitch ??= { objs: [], poses: [] }).poses.push(v => { st.rotation.x = .24 * v; });
   }
   cab.add(yokes); parts.pitch.objs = parts.roll.objs;
   { // levers between the seats and the centre pedestal
@@ -179,7 +179,7 @@ function buildAT3() {
   pull('heat', -.325, .945, v => .04 * v, knob(.011, M.ivory), 'CABIN HEAT');
   for (const [x, y] of [[-.44, .985], [.44, .985], [-.44, .888], [.44, .888], [-.20, 1.205], [.20, 1.205]]) P.add(screw(x, y));
   const cmp = dialCompass('gComp', 0, 1.264 + DY, .572, -1); cmp.scale.setScalar(.68); cab.add(cmp);
-  const flood = new THREE.PointLight(0xff5a3a, 0, 1.2, 1.2); flood.position.set(0, 1.32, .92); cab.add(flood); live.push(() => { flood.intensity = night && S.batt ? .6 * S.panelLt : 0; });
+  const flood = new THREE.PointLight(0xff5a3a, 0, 1.2, 1.2); flood.position.set(0, 1.32, .92); cab.add(flood); live.push(() => { flood.intensity = night && S.batt ? .6 * S.panelLt : 0; glass.color.set(night ? 0 : 0x9b9a9a); glass.opacity = night ? .1 : .3; });   // the red lamp must not colour the view through the canopy
   air.add(cab);
 
   return model('at3', {
@@ -194,7 +194,7 @@ function buildAT3() {
       side: { t: 'Side', in: 0, p: [-8.4, 1.7, 1.9], a: [0, 1.0, 1.9] },
       tail: { t: 'Tail', in: 0, p: [3.6, 2.4, 8.4], a: [0, 1.05, 2.5] },
       engine: { t: 'Nose', in: 0, p: [-1.7, 1.55, -2.4], a: [0, 1.02, -.45] },
-      ahead: { t: 'Look ahead', in: 1, p: [-.235, 1.475, 1.14], a: [-.225, 1.40, .3], f: 72 },
+      ahead: { t: 'Look ahead', in: 1, p: [-.235, 1.505, 1.40], a: [-.228, 1.33, .5], f: 78 },
       pilot: { t: 'Pilot seat', in: 1, p: [-.235, 1.475, 1.14], a: [-.15, 1.16, .3], f: 68 },
       copilot: { t: 'Right seat', in: 1, p: [.235, 1.475, 1.14], a: [.08, 1.16, .3], f: 68 },
       six: { t: 'Flight instruments', in: 1, p: [-.245, 1.225, .93], a: [-.235, 1.152, .47], f: 44 },
