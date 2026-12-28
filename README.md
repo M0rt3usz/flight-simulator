@@ -16,6 +16,7 @@ Then go to http://localhost:8152/
 
 | Key | Does |
 |---|---|
+| X | Mouse steering on and off: the airplane banks and tilts to where the pointer is, scroll for power |
 | Arrows | Pitch and bank |
 | W, S | Power |
 | A, D | Rudder and ground steering |
@@ -39,7 +40,7 @@ node test/flight.test.js
 node test/walk.test.js
 ```
 
-`test/pick.js`, `test/keys.js` and `test/fly.js` are pasted into the page's console.
+`test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/fly.js` are pasted into the page's console.
 
 ## How it is put together
 

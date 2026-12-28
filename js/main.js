@@ -171,7 +171,7 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); 
 cv.addEventListener('pointerleave', () => { if (!drag) { lastMove = null; hover(null); } });
 let wheelAcc = 0;
 cv.addEventListener('wheel', e => {
-  e.preventDefault(); const c = CTL[hot];
+  e.preventDefault(); if (FlightUI.wheel(e.deltaY)) return; const c = CTL[hot];
   if (c && c.type != 'gauge' && c.type != 'push') { wheelAcc += e.deltaY; if (abs(wheelAcc) > 40) { act(hot, wheelAcc < 0 ? 1 : -1); wheelAcc = 0; } } else zoom(1 + clamp(e.deltaY, -120, 120) * .001);
 }, { passive: false });
 
@@ -285,7 +285,7 @@ function frame(now) {
   }
   if (dirty) { dirty = false; for (const s of screens) s.t.redraw(); }
   if (C.anim) { const a = C.anim; a.t = min(1, a.t + dt / 1.1); const k = smooth(0, 1, a.t); cam.position.lerpVectors(a.from.p, a.to.p, k); cam.quaternion.slerpQuaternions(a.from.q, a.to.q, k); cam.fov = lerp(a.from.f, a.f, k); cam.updateProjectionMatrix(); if (a.t == 1) C.anim = null; } else place();
-  if (lastMove && !drag && !C.anim) { hover(pick(lastMove)); tip(lastMove); lastMove = null; }
+  if (lastMove && !drag && !C.anim) { hover(FlightUI.steering() ? null : pick(lastMove)); tip(lastMove); lastMove = null; }   // steering, the pointer crosses the panel all the time
   fill.intensity = C.in && !Walk.on && !night ? 2.2 : 0; sky.position.copy(cam.position); World.update(go1 ? dt : 0, camW.copy(cam.position).applyQuaternion(Q).add(P0), night);
   Fx.draw(!!C.in && !Walk.on, dt);
 }

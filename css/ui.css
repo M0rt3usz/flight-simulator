@@ -28,6 +28,10 @@ body.flying.idle #bar:not(:focus-within){opacity:0}body.flying.idle canvas{curso
 #hud b{font-size:19px;color:#fff;font-variant-numeric:tabular-nums;margin-right:3px}
 #map{position:absolute;inset:auto 10px 10px auto;width:150px;height:150px;border-radius:50%;opacity:.85;pointer-events:none}
 
+/* mouse steering: the ring the pointer is measured from */
+#aim{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:1.5px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 3px rgba(0,0,0,.6);pointer-events:none;display:none;white-space:nowrap;font-size:14px;line-height:86px;text-indent:-42px;text-shadow:0 1px 2px #000}
+#aim.on{opacity:.55;font-size:0}body.flying:not(.nomouse) #aim{display:block}body.flying:not(.nomouse) canvas{cursor:crosshair!important}
+
 /* a control under the mouse, and the one last used */
 #tip{position:absolute;pointer-events:none;background:var(--bg);border-radius:6px;padding:3px 8px;font-size:14px;max-width:240px}#tipVal{margin-left:8px;color:var(--soft)}#tipVal:empty{display:none}
 #card{position:absolute;left:10px;bottom:10px;width:max-content;max-width:min(340px,100% - 20px);background:var(--bg);border-radius:8px;padding:6px 6px 6px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;transition:opacity .4s}
@@ -55,7 +59,7 @@ body.flying.idle #bar:not(:focus-within){opacity:0}body.flying.idle canvas{curso
 #fdlg dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:14px}#fdlg dt{font-weight:600}#fdlg dd{margin:0;color:var(--soft)}
 
 /* what is in the way when: menu open, on foot, free camera, screen cleared */
-body.start :is(#bar,#side,#card,#tip,#hud,#coach,#hint,#pad,#map,#stallWarn),body.walking :is(#hud,#coach,#pad,#map,#stallWarn),body.free :is(#card,#coach,#map,#pad),body.flying #card,body.noinfo #card,body.notips #coach,body.clear :is(#bar,#hud,#coach,#hint,#map,#card,#tip){display:none}
+body.start :is(#aim,#bar,#side,#card,#tip,#hud,#coach,#hint,#pad,#map,#stallWarn),body.walking :is(#aim,#hud,#coach,#pad,#map,#stallWarn),body.free :is(#aim,#card,#coach,#map,#pad),body.flying #card,body.noinfo #card,body.notips #coach,body.clear :is(#aim,#bar,#hud,#coach,#hint,#map,#card,#tip){display:none}
 
 /* touch */
 #pad{position:absolute;inset:auto 10px 10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}#pad>*{pointer-events:auto;touch-action:none}
