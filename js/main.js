@@ -40,7 +40,7 @@ const fill = new THREE.PointLight(0xfff4e4, 0, 2.6, 1); fill.layers.enableAll();
 
 const LAMPS = ['batt', 'nav', 'strobe', 'bcn', 'land', 'taxi'], lampsOn = v => { for (const k of LAMPS) S[k] = +v; dirty = true; };
 function setNight(n) {
-  if (n) lampsOn(1); else if (night) { if (S.running) S.land = S.taxi = 0; else lampsOn(0); }   // at night the airplane stands and flies with its lights on
+  if (n) lampsOn(1); else if (night) { if (S.running || !F.onGround) S.land = S.taxi = 0; else lampsOn(0); }   // at night the airplane stands and flies with its lights on
   night = n; skyMat.uniforms.night.value = +n; scene.environment = envs[+n]; sun.color.set(n ? 0x8fa6d8 : 0xfff0da); sun.intensity = n ? .22 : 4.3;
   renderer.toneMappingExposure = n ? 1.7 : .82; scene.fog = new THREE.Fog(0, 1500, n ? 22000 : 25000); n ? scene.fog.color.setRGB(.314, .333, .416, THREE.SRGBColorSpace) : scene.fog.color.setRGB(.768, .805, .843, THREE.SRGBColorSpace);   // screen values of the sky at the horizon: three adds fog after tone mapping
   World.setNight(n); renderer.shadowMap.needsUpdate = true;
@@ -100,7 +100,7 @@ function focusCtl(id) {
   if (out) { const d = V(c.x < -.05 ? -1 : c.x > .05 ? 1 : -.7, .7, -1).normalize().multiplyScalar(max(1.6, s * 1.6)); fly(0, c.clone().add(d).toArray(), c.toArray()); }
   else { const eye = V(c.x < 0 ? -ship.eye[0] : ship.eye[0], ship.eye[1], ship.eye[2]); if (id.startsWith('seat')) eye.set(0, 1.75, .75); if (id == 'fuelValve') eye.x = 0; const L = eye.distanceTo(c); fly(1, c.clone().lerp(eye, clamp(max(.26, s * 1.9) / L, 0, .92)).toArray(), c.toArray(), 50);
     ray.set(C.pos, c.clone().sub(C.pos).normalize()); const yoke = id == 'roll' || id == 'pitch', hit = ray.intersectObject(yokes, true)[0];
-    if (yoke) showYokes(true); else if (hit && hit.distance < C.pos.distanceTo(c)) { showYokes(false); yokes.auto = true; } }
+    if (yoke) showYokes(true); else if (yokes.visible && hit && hit.distance < C.pos.distanceTo(c)) { showYokes(false); yokes.auto = true; } }
   C.view = ''; mark();
 }
 
@@ -144,7 +144,7 @@ function act(id, dir, viaClick) {
 cv.addEventListener('pointerdown', e => {
   startAudio(); cv.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (touches.size > 1) { drag = { pinch: spread() }; return; }
-  const id = pick(e); hover(id); tip(e); drag = { id, x: e.clientX, y: e.clientY, moved: 0, acc: 0, b: e.button, v0: S[id], p0: S.pitch };
+  const id = pick(e); hover(id); tip(e); drag = { id, x: e.clientX, y: e.clientY, moved: 0, b: e.button, v0: S[id], p0: S.pitch };
 });
 const spread = () => { const [a, b] = [...touches.values()]; return hypot(a[0] - b[0], a[1] - b[1]); };
 const zoom = k => { if (Walk.on) return; if (Free.on) return Free.zoom(k); C.anim = null; if (C.in) C.fov = clamp(C.fov * k, 12, 100); else C.r = clamp(C.r * k, .7, 38); };
@@ -203,6 +203,8 @@ function mix() {
 $('views').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) $('viewBox').hidePopover(); if (v == 'free') setCam(v); else if (v) go(v); };
 $('minus').onclick = () => sel && act(sel, -1); $('plus').onclick = () => sel && act(sel, 1);
 const setSound = v => { soundOn = v; startAudio(); ac?.resume(); };
+document.addEventListener('visibilitychange', () => ac?.[document.hidden ? 'suspend' : 'resume']());   // a hidden page draws nothing, so nothing would turn the engine down
+cv.addEventListener('webglcontextrestored', () => location.reload());   // shortcut: the flight is lost, rebuild the light and shadow pictures instead if this turns out to be common
 const showYokes = v => { yokes.visible = v; renderer.shadowMap.needsUpdate = true; };
 let groups = [], rows = [];
 $('all').onclick = e => { const id = e.target.closest('.row')?.dataset.id; if (!id) return; if (e.target.dataset.go) { focusCtl(id); show(id); } else if (e.target.dataset.d) act(id, +e.target.dataset.d); };
@@ -253,7 +255,12 @@ function start(where, { engine } = {}) {
 }
 
 // ---- frame loop
-let tl = performance.now(), slow = 0, shWas = 0;
+let tl = performance.now(), slow = 0, shWas = 0, lag = 0;
+// two seconds of slow pictures, under about 28 a second, and they get a step less sharp. Longer gaps are a page in the background
+function keepUp(gap) {
+  if (gap > .5) return; lag = max(0, lag + (gap > .036 ? gap : -2 * gap)); const r = renderer.getPixelRatio();
+  if (lag > 2 && r > .6) { lag = 0; renderer.setPixelRatio(max(.6, r * .8)); Fx.size(); }
+}
 function pose(dt) {
   let moved = false;
   for (const id in parts) {
@@ -274,7 +281,7 @@ function glowLamps() {
   for (const s of screens) s.m.emissiveIntensity = max(pi * .7, bus() && (!s.on || s.on()) ? (night ? .9 : .7) * S.radioLt : 0);
 }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = min(.1, (now - tl) / 1000); tl = now;
+  requestAnimationFrame(frame); const gap = (now - tl) / 1000, dt = min(.1, gap); tl = now; keepUp(gap);
   const noteWas = S.note, igWas = S.ign; const flying = FlightUI.mode == 'fly', go1 = !FlightUI.paused;
   if (go1) { S.ias = flying ? F.ias : 0; step(dt); if (flying) { stepFlight(dt, World); if (F.crashed) S.running = false; } pose(dt); for (const f of live.list) f(dt); }
   FlightUI.update(dt); moveWorld(dt); if (go1) { Walk.update(dt); Free.update(dt); } if (FlightUI.home && !calm && !C.anim) C.th += dt * .06;
@@ -298,5 +305,5 @@ function frame(now) {
 const ro = new ResizeObserver(() => { const w = holder.clientWidth, h = holder.clientHeight; if (!w || !h) return; const was = cam.aspect; renderer.setSize(w, h); Fx.size(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (C.view && abs(was - cam.aspect) > .15) { go(C.view); C.anim = null; } }); ro.observe(holder);
 
 window.claude?.hot?.snapshot?.(() => ({ v: Object.fromEntries(Object.entries(S).filter(([, v]) => typeof v != 'object')), view: C.view, night, plane: ship.id }));
-const boot = d => { use(MODELS[d?.plane] || d?.plane == 'at3' ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use, look: () => go('walk') }); Free.init(); Walk.init({ getIn: () => go('ahead'), begin: () => { Free.stop(); C.anim = null; C.in = 0; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; mark(); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; if (!d?.v) FlightUI.menu(); $('load').remove(); requestAnimationFrame(frame); };
+const boot = d => { use(MODELS[d?.plane] || d?.plane == 'at3' ? d.plane : 'c152'); if (d?.v) Object.assign(S, d.v); cam.aspect = holder.clientWidth / holder.clientHeight; resetFlight('ramp'); moveWorld(0); setNight(!!d?.night); FlightUI.init({ start, setCam, use, look: () => go('walk') }); Free.init(); Walk.init({ getIn: () => go('ahead'), begin: () => { Free.stop(); C.anim = null; C.in = 0; C.view = ''; hover(null); setCtl('pbrk', 1); setCtl('throttle', 0); S.brake = 0; dirty = true; mark(); } }); go(VIEWS[d?.view] ? d.view : 'walk'); C.anim = null; S.note = ''; if (!d?.v) FlightUI.menu(); $('load').remove(); requestAnimationFrame(frame); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

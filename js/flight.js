@@ -175,7 +175,6 @@ let stepFlight, resetFlight;
     const rho = density(p.y), calm = num((p.y - land.h) / 25, .1, 1) * num(F.turbulence, 0, 1);
     setR();
     const cg = [0, 3, 6].map((r, i) => [p.x, p.y, p.z][i] + R[r] * CG[0] + R[r + 1] * CG[1] + R[r + 2] * CG[2]);
-    const wasDown = F.onGround;
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 4; k++) gust[k] = ease(gust[k], 0, h, .9) + (Math.random() - .5) * 5.2 * sqrt(h);
       const ax = v.x - windX - gust[0] * calm * 1.6, ay = v.y - F.wind.y - gust[1] * calm * 1.3, az = v.z - windZ - gust[2] * calm * 1.6;

@@ -3,7 +3,7 @@
 const PLANES = {
   c152: {
     id: 'c152', name: 'Cessna 152', gear: 1, flaps: [0, 10, 20, 30], flapRate: 4, flapBus: 'cbFlap',
-    fuel: [10.5, 11.5], tank: 13, volts: 28,
+    fuel: [10.5, 11.5],
     v: { rotate: 50, climb: 67, approach: 62, glide: 60, vfe: 85, vne: 149 }, gMax: 6.6, gMin: -2.6,
     rpm: { idle: 640, full: 2280, unload: 13.5, burn: [.8, 5.6, 2350], alternator: 700, crank: 170 },
     aero: {
@@ -19,7 +19,7 @@ const PLANES = {
   },
   at3: {
     id: 'at3', name: 'Aero AT-3', gear: 2.43, flaps: [0, 15, 30, 40], flapRate: 26, flapBus: null,   // hand lever, no motor
-    fuel: [15, 0], tank: 17.2, volts: 14,
+    fuel: [15, 0],
     v: { rotate: 48, climb: 67, approach: 62, glide: 65, vfe: 85, vne: 123 }, gMax: 5.7, gMin: -2.25,
     rpm: { idle: 1500, full: 5050, unload: 28.4, burn: [1, 5.4, 5500], alternator: 1650, crank: 420 },
     aero: {

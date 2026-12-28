@@ -1,6 +1,6 @@
 // Countryside, airfields, weather and night lights. main.js moves World.group around a stationary airplane.
 const World = (() => {
-  const SIZE = 28000, N = 280, CELL = SIZE / N, HALF = SIZE / 2, WATER = -2, g = new THREE.Group(), night0 = [], RW = { x0: -500, z0: -120, x1: 500, z1: -120, width: 23, hdg: 130, name: '13/31' };
+  const SIZE = 28000, N = 280, CELL = SIZE / N, HALF = SIZE / 2, WATER = -2, g = new THREE.Group(), night0 = [], PLAIN = -9, beyond = (x, z) => max(abs(x), abs(z)) > HALF;   // past the map there is only a plain sheet
   const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };   // mulberry32: simpler generators leave a visible lattice in the ground
   const hash = (x, z) => { const s = sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
   const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
@@ -31,11 +31,11 @@ const World = (() => {
     const a = clamp((x + HALF) / CELL, 0, N - 1e-6), b = clamp((z + HALF) / CELL, 0, N - 1e-6), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j;
     return u + v <= 1 ? H(i, j) + u * (H(i + 1, j) - H(i, j)) + v * (H(i, j + 1) - H(i, j)) : H(i + 1, j + 1) + (1 - u) * (H(i, j + 1) - H(i + 1, j + 1)) + (1 - v) * (H(i + 1, j) - H(i + 1, j + 1));
   }
-  const height = (x, z) => max(ground(x, z), WATER);
+  const height = (x, z) => beyond(x, z) ? PLAIN : max(ground(x, z), WATER);
   function surface(x, z) {
     for (const f of fields) { const [u, v] = local(f, x, z); if (abs(u) <= f.length / 2 && abs(v) <= f.width / 2) return 'runway'; }
     if ((abs(x) < 36 && abs(z - 6) < 36) || (abs(x) < 5.5 && z < 0 && z > -120)) return 'taxi';
-    return waterD(x, z) < 0 ? 'water' : 'grass';
+    return waterD(x, z) < 0 && !beyond(x, z) ? 'water' : 'grass';
   }
 
   // ---- ground picture: crops, woods, roads and banks painted once, plus a fine detail texture in the shader
@@ -119,7 +119,7 @@ const World = (() => {
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setIndex(ix);
     const m = new THREE.Mesh(G, earth); m.receiveShadow = true; put(m, -6);
   }
-  { const far = new THREE.Mesh(new THREE.RingGeometry(HALF * .98, 60000, 4, 1, PI / 4).rotateX(-PI / 2), std(0x66753f, 1)); far.position.y = -9; far.scale.set(1.414, 1, 1.414); put(far, -7); }
+  { const far = new THREE.Mesh(new THREE.RingGeometry(HALF * .98, 60000, 4, 1, PI / 4).rotateX(-PI / 2), std(0x66753f, 1)); far.position.y = PLAIN; far.scale.set(1.414, 1, 1.414); put(far, -7); }
 
   // ---- water
   {
@@ -259,5 +259,5 @@ const World = (() => {
     [fields[1].x + 60, fields[1].z + 75, 9, 8, .9], [fields[1].x + 95, fields[1].z + 50, 4.5, 3.5, .9],
     ...[[-23, 24, .25], [25, 26, -.2]].flatMap(([x, z, ry]) => [[x, z, .6, 4, ry, 2.3], [x, z, 1.2, .3, ry, 1.4], [x, z, 1.5, .45, ry, 5.7]])]
     .map(([x, z, hx, hz, ry = 0, v = 0]) => ({ x: x + v * sin(ry), z: z + v * cos(ry), hx, hz, ry }));
-  return { group: g, height, surface, solids, runway: RW, fields, places, riverX, vor: { x: -700, z: 620, mhz: 113, name: 'Larkfield VOR' }, ndb: { x: 6900, z: -6050, khz: 350, name: 'Brackenhill NDB' }, update, setNight };
+  return { group: g, height, surface, solids, fields, places, riverX, vor: { x: -700, z: 620, mhz: 113, name: 'Larkfield VOR' }, ndb: { x: 6900, z: -6050, khz: 350, name: 'Brackenhill NDB' }, update, setNight };
 })();

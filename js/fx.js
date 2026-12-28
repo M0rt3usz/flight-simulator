@@ -2,7 +2,7 @@
 //   world -> A;  A blurred along its motion -> B;  airplane on top of it in B, sharp, since the camera travels with it;  occlusion from B's depth;  both -> screen.
 // Colours in A and B are already tone-mapped screen values, exactly what three would have drawn on the canvas.
 const Fx = (() => {
-  const fx = { size, draw, cut, ao: true, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches };   // blur stays off for people who ask for reduced motion
+  const fx = { size, draw, cut, blur: !matchMedia('(prefers-reduced-motion: reduce)').matches };   // blur stays off for people who ask for reduced motion
   let A, B, O, was = null, wasP = null, mode = '';
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
   const mat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false,
@@ -28,9 +28,9 @@ const Fx = (() => {
         a+=max(0.,dot(e,n)/sqrt(m)-.1)*max(0.,1.-m/(R*R));}
       gl_FragColor=vec4(mix(clamp(1.-a/16.*5.,0.,1.),1.,smoothstep(200.,500.,z)),min(z,6e4),0.,1.);}`);
 
-  const outM = mat({ col: null, occ: null, dep: null, pj: aoM.uniforms.pj.value, px: new THREE.Vector2(), on: 1 }, `uniform sampler2D col,occ,dep;uniform vec4 pj;uniform vec2 px;uniform float on;
+  const outM = mat({ col: null, occ: null, dep: null, pj: aoM.uniforms.pj.value, px: new THREE.Vector2() }, `uniform sampler2D col,occ,dep;uniform vec4 pj;uniform vec2 px;
     void main(){vec3 c=texture2D(col,v).rgb;
-      float d=texture2D(dep,v).r;if(on>.5&&d<1.){float z=pj.w/(d*2.-1.+pj.z),a=0.,s=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 q=texture2D(occ,v+(vec2(x,y)-1.5)*px).rg;float w=1./(1e-3+pow(abs(q.g-z)/z,2.)*40.);a+=q.r*w;s+=w;}
+      float d=texture2D(dep,v).r;if(d<1.){float z=pj.w/(d*2.-1.+pj.z),a=0.,s=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 q=texture2D(occ,v+(vec2(x,y)-1.5)*px).rg;float w=1./(1e-3+pow(abs(q.g-z)/z,2.)*40.);a+=q.r*w;s+=w;}
         float lum=dot(c,vec3(.3,.59,.11));c*=mix(a/s,1.,lum*lum*.4);}   // direct sun and lit screens are not ambient light
       gl_FragColor=vec4(c,1.);}`);
 
@@ -63,8 +63,8 @@ const Fx = (() => {
     was ||= { eye: new THREE.Matrix4(), land: new THREE.Matrix4() }; was.eye.copy(eye); was.land.copy(land.matrixWorld); (wasP ||= V(0, 0, 0)).copy(P0);
     blurM.uniforms.solid.value = +!inside; full(blurM, B);
     if (inside) { renderer.clearDepth(); layer(1, .03, 80, false); } else layer(1, near, 4e4, false);
-    if (fx.ao) { const e = cam.projectionMatrix.elements; aoM.uniforms.pj.value.set(e[0], e[5], e[10], e[14]); full(aoM, O); }
-    outM.uniforms.on.value = +fx.ao; full(outM, null);
+    const e = cam.projectionMatrix.elements; aoM.uniforms.pj.value.set(e[0], e[5], e[10], e[14]); full(aoM, O);
+    full(outM, null);
   }
   const tmpM = new THREE.Matrix4();
   return fx;

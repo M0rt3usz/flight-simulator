@@ -3,7 +3,7 @@ const FlightUI = (() => {
   const $ = id => document.getElementById(id), el = (tag, id, html = '', attr = {}) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; for (const k in attr) e.setAttribute(k, attr[k]); return e; };
   const ui = { mode: 'explore', paused: false, home: false, init, update, menu, covers, wheel, steering: () => steering(), stick: id => steering() && id in aim.stick ? aim.stick[id] : null };   // home: the start menu is open beside the parked airplane
   let api, dlg, flight = null, stepNo = 0, coachText = '', coachT = 0, touches = 0, worst = null, landT = 0, shownEnd = false, track = [], trackT = 0, slow = 0, pick = 'c152', byHand = false;
-  const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {}, aim = { on: false, x: 0, y: 0, bank: 0, nose: 0, level: 3, hold: 0, stick: { roll: 0, pitch: 0 } };
+  const down = new Set(), axis = { pitch: 0, roll: 0, rudder: 0 }, pad = { pitch: 0, roll: 0, on: false }, was = {}, aim = { on: false, x: 0, y: 0, bank: 0, nose: 0, level: 3, hold: 0, wait: 0, stick: { roll: 0, pitch: 0 } };
   const WIND = { calm: [0, 0, 0], breezy: [4, 2, .25], gusty: [7, 5, .7] }; let wind = 'calm';
 
   const near = (h, tol) => abs(((F.hdg - h + 540) % 360) - 180) < tol;
@@ -46,7 +46,7 @@ const FlightUI = (() => {
     addEventListener('pointermove', point); document.addEventListener('mouseleave', letGo);
     if (touch) { document.body.classList.add('touch'); stage.append(buildPad()); }
     dlg = el('dialog', 'fdlg', '', { 'aria-labelledby': 'fdT' }); document.body.append(dlg);
-    dlg.addEventListener('close', () => { ui.paused = false; document.body.classList.remove('start'); if (ui.home) { ui.home = false; api.look(); say(touch ? 'Drag to look, pinch to zoom, tap any door or switch' : 'Drag to look, scroll to zoom, click any door or switch'); } pick = Plane.now.id; if (F.crashed && ui.mode == 'fly') begin(flight); });
+    dlg.addEventListener('close', () => { ui.paused = false; aim.wait = performance.now() + 1000; document.body.classList.remove('start'); if (ui.home) { ui.home = false; api.look(); say(touch ? 'Drag to look, pinch to zoom, tap any door or switch' : 'Drag to look, scroll to zoom, click any door or switch'); } pick = Plane.now.id; if (F.crashed && ui.mode == 'fly') begin(flight); });
     dlg.addEventListener('click', e => { const t = e.target.closest('button'); if (t) choose(t.dataset); });
     dlg.addEventListener('change', e => { if (e.target.name == 'wind') { wind = e.target.value; setWind(); } else if (e.target.name == 'time') setNight(e.target.value == 'night'); else if (e.target.name == 'sound') setSound(e.target.checked); else if (e.target.name == 'yokes') showYokes(e.target.checked); else if (e.target.name in opt) setOpt(e.target.name, e.target.checked);
       else if (e.target.name == 'plane') { pick = e.target.value; if (ui.mode != 'fly') { apply(); api.start('explore'); } menu(); dlg.querySelector('[name=plane]:checked').focus(); } });
@@ -120,7 +120,7 @@ const FlightUI = (() => {
   const steering = () => opt.mouse && !touch && ui.mode == 'fly' && !Walk.on && !Free.on && drag?.id != 'roll';
   const letGo = () => { aim.on = false; aim.x = aim.y = 0; $('aim')?.classList.remove('on'); };   // wings level until the pointer moves again
   function point(e) {
-    if (e.pointerType == 'touch' || !steering() || ui.paused) return;
+    if (e.pointerType == 'touch' || !steering() || ui.paused || performance.now() < aim.wait) return;   // wait: the pointer is still on its way from the menu
     if (drag) { if (drag.moved >= 5) letGo(); return; }                                          // turning the view or moving a lever
     const r = $('stage').getBoundingClientRect(), far = v => { const d = clamp((abs(v) - .04) / .96); return sign(v) * d * (.35 + .65 * d); }, x = (e.clientX - r.left - r.width / 2) / r.height / .45, y = (e.clientY - r.top - r.height / 2) / r.height / .45;   // far: fine near the ring, a third of the angle at half way
     if (!aim.on && F.onGround && hypot(x, y) > .25) return;                                       // on the runway, straight ahead until the pointer has been at the ring
@@ -128,12 +128,13 @@ const FlightUI = (() => {
   }
   function wheel(dy) { if (!steering()) return false; if (!ui.paused) press('throttle', S.throttle - clamp(dy, -120, 120) * .0005); return true; }
 
+  const gamepad = () => [...(navigator.getGamepads?.() || [])].find(g => g && g.mapping == 'standard');
   let held = 0, handsOff = 0;
   function input(dt) {
-    const h = (...k) => k.some(c => down.has(c)), on = v => v ? 1 : 0, gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.mapping == 'standard'), dz = v => abs(v) < .12 ? 0 : v;
+    const h = (...k) => k.some(c => down.has(c)), on = v => v ? 1 : 0, gp = gamepad(), dz = v => abs(v) < .12 ? 0 : v;
     let p = on(h('ArrowDown')) - on(h('ArrowUp')), r = on(h('ArrowRight')) - on(h('ArrowLeft')), y = on(h('KeyD', 'Period')) - on(h('KeyA', 'Comma')), br = on(h('KeyB', 'Space')), t = on(h('KeyW', 'PageUp')) - on(h('KeyS', 'PageDown')), direct = pad.on;
     if (pad.on) { p = pad.pitch; r = pad.roll; }
-    if (gp) { const [x, yy, rx] = gp.axes; if (dz(x) || dz(yy)) { r = dz(x); p = dz(yy); direct = true; } y ||= dz(rx || 0); t ||= (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); br ||= on(gp.buttons[0]?.pressed); for (const [b, f] of [[12, () => flap(S.flaps - 1)], [13, () => flap(S.flaps + 1)], [3, () => cam(camNo + 1)], [9, pause]]) { const d = !!gp.buttons[b]?.pressed; if (d && !was[b]) f(); was[b] = d; } }
+    if (gp) { const [x, yy, rx] = gp.axes; if (dz(x) || dz(yy)) { r = dz(x); p = dz(yy); direct = true; } y ||= dz(rx || 0); t ||= (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); br ||= on(gp.buttons[0]?.pressed); for (const [b, f] of [[12, () => flap(S.flaps - 1)], [13, () => flap(S.flaps + 1)], [3, () => cam(camNo + 1)]]) { const d = !!gp.buttons[b]?.pressed; if (d && !was[b]) f(); was[b] = d; } }
     const soft = clamp(1.25 - F.ias / 150, .5, 1), goal = { pitch: p * soft * (p < 0 ? .7 : .8), roll: r * soft * .85, rudder: y * (F.onGround ? 1 : .6) };
     held = p && !direct ? held + dt : 0; if (!direct) goal.pitch *= clamp((S.throttle < .15 ? .72 : .42) + max(0, held - 1.2) * .2, 0, 1);   // a key has no half way, so a short press is a light pull
     if (p > 0 && !direct && F.aglFt < 1000) goal.pitch *= clamp((16 - F.pitch) / 6);   // near the ground a held key stops at a climbing nose instead of pulling into a stall
@@ -142,6 +143,7 @@ const FlightUI = (() => {
     const steer = steering();
     if (steer) {
       const q = 1 - Math.exp(-dt * 5), bend = 13 - 25 * max(0, F.stall - .4); aim.bank += (aim.x * 45 - aim.bank) * q; aim.nose += (aim.y * 13 - aim.nose) * q;
+      if (S.throttle > .9) aim.level += (3 - aim.level) * (1 - Math.exp(-dt * .5));                 // full power climbs, also after breaking off a landing
       const err = aim.level + min(aim.nose, bend) - F.pitch; aim.hold = F.onGround || p ? 0 : clamp(aim.hold + err * dt * .036, -.7, .7);   // bend: a stall coming on lowers the nose
       if (!p) goal.pitch = clamp(err * .08 - F.omega.x * 1.2 + aim.hold, -1, 1);
       if (!r) goal.roll = clamp(((F.onGround ? 0 : aim.bank) - F.bank) * .04 + F.omega.z * .3, -1, 1);
@@ -185,7 +187,7 @@ const FlightUI = (() => {
     if (!F.onGround || F.gs > 25) return; shownEnd = true;
     const at = World.fields.map(f => { const a = (f.hdg - 130) * PI / 180, x = worst.x - f.x, z = worst.z - f.z; return { f, u: x * cos(a) + z * sin(a), v: -x * sin(a) + z * cos(a) }; }).find(q => abs(q.u) < q.f.length / 2 && abs(q.v) < q.f.width / 2 + 1);
     const n = Math.round(worst.fpm / 10) * 10, g = n < 120 ? 'Very smooth landing' : n < 250 ? 'Good landing' : n < 420 ? 'Firm landing' : 'Hard landing', back = abs(((F.hdg - (at?.f.hdg ?? 0) + 540) % 360) - 180) > 90;
-    const from = at && Math.round((at.f.length / 2 + (back ? -at.u : at.u)) / 10) * 10; ui.last = { fpm: worst.fpm, at: at?.f.name, from };
+    const from = at && Math.round((at.f.length / 2 + (back ? -at.u : at.u)) / 10) * 10;
     open(`<h2 id="fdT">${at ? g : g + ', but not on a runway'}</h2><dl><dt>Touchdown</dt><dd>${n} ft/min at ${Math.round(worst.ias)} kt</dd>${at ? `<dt>Place</dt><dd>${at.f.name}, ${from} m past the threshold, ${abs(at.v).toFixed(1)} m from the centre line</dd>` : ''}${touches > 1 ? `<dt>Bounces</dt><dd>${touches - 1}</dd>` : ''}</dl><p>${n >= 250 ? 'Start raising the nose a little earlier next time, and close the throttle as you do.' : at && from > 400 ? 'Nice touch. Try to put it down nearer the start of the runway.' : at ? 'Below 250 ft/min and early on the runway is what you want.' : 'The runway lights and the map (M) help you find the field.'}</p>${acts([['close', 'Keep going'], ['again', 'Fly it again'], ['menu', 'Menu']])}`);
   }
 
@@ -201,7 +203,9 @@ const FlightUI = (() => {
   }
 
   function update(dt) {
-    if (ui.mode != 'fly' || ui.paused || Walk.on) return;
+    if (ui.mode != 'fly') return;
+    const start = !!gamepad()?.buttons[9]?.pressed; if (start && !was[9]) dlg.open ? dlg.close() : pause(); was[9] = start;
+    if (ui.paused || Walk.on) return;
     input(dt); if ((slow += dt) < .1) return; slow = 0;
     readout(); coach(); landing(); if ((trackT += .1) > 1) { trackT = 0; track.push([F.pos.x, F.pos.z]); if (track.length > 1200) track.shift(); } drawMap();
     if (F.crashed && !dlg.open) open(`<h2 id="fdT">Crashed</h2><p>${F.crashed}</p>${acts([['again', 'Try again'], ['menu', 'Menu'], ['explore', 'Back to the parked airplane']])}`);
