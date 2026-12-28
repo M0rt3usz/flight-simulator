@@ -69,8 +69,8 @@ function buildAT3() {
   const arch = (z, off, lo = 0) => { const a = ang(z, lo || 1.02), out = []; for (let i = 0; i <= 40; i++) { const t = lerp(a, PI - a, i / 40), p = sec(z, t > H ? PI - t : t, off); out.push([t > H ? -p[0] : p[0], p[1], z]); } return out; };
   air.add(mesh(ball(.045, 24).scale(1.1, .4, 1.4), white, 0, top(2.06) + .004, 2.06), mesh(ball(.05, 24).scale(.85, 1.9, .9), white, 0, .802, 4.435));
   // gas struts keep their ends on the sill and on the canopy frame
-  const struts = [-1, 1].map(s => { const body = mesh(cyl(.0085, .55, 14), M.black, 0, .275, 0), piston = mesh(cyl(.0045, .5, 10), M.chrome, 0, .75, 0), g = group(body, piston); g.userData.dyn = true; cab.add(g); return { g, a: V(s * .455, .975, .66), b: V(s * .455, 1.045, 1.16) }; });
-  const latch = at(group(mesh(cylX(.013, .016), M.chrome), mesh(rbox(.012, .02, .10, .005), M.redPlastic, .010, 0, -.05)), -(half(1.25, 1.045) - .032), 1.045, 1.25); canopy.add(latch);
+  const struts = [-1, 1].map(s => { const body = mesh(cyl(.0085, .55, 14), M.black, 0, .275, 0), piston = mesh(cyl(.0045, .5, 10), M.chrome, 0, .75, 0), g = group(body, piston); g.userData.dyn = true; cab.add(g, rod([s * .45, .975, .66], [s * (half(.66, .975) - .018), .975, .66], .006, M.chrome)); canopy.add(rod([s * .45, 1.045, 1.16], [s * (half(1.16, 1.045) - .010), 1.045, 1.16], .006, M.chrome)); return { g, a: V(s * .455, .975, .66), b: V(s * .455, 1.045, 1.16) }; });
+  const latch = at(group(mesh(cylX(.013, .034), M.chrome, -.009, 0, 0), mesh(rbox(.012, .02, .10, .005), M.redPlastic, .010, 0, -.05)), -(half(1.25, 1.045) - .032), 1.045, 1.25); canopy.add(latch);
   const OPEN = .87, o = V(0, HY, HZ), tmpB = V(0, 0, 0);
   bind('canopy', latch, v => {
     Cn.rotation.x = -OPEN * v; latch.rotation.x = .9 * min(1, v * 5);
@@ -111,8 +111,8 @@ function buildAT3() {
   const flat = (y, z0, z1, m) => mesh(surf((u, v) => { const z = lerp(z0, z1, u); return [lerp(-1, 1, v) * (half(z, y) - .015), y, z]; }, 30, 2), m);
   const wallAt = (z, y0, y1, m) => mesh(surf((u, v) => { const y = lerp(y0, y1, v); return [lerp(-1, 1, u) * (half(z, y) - .018), y, z]; }, 12, 40), m);
   cab.add(flat(.612, .11, 1.60, M.carpet), wallAt(.105, .575, 1.33, trimDk), wallAt(1.60, .565, 1.12, trim), flat(1.12, 1.60, 1.92, M.carpet), wallAt(1.915, 1.12, 1.42, trim));
-  for (const s of [-1, 1]) cab.add(mesh(rbox(.07, .115, 1.04, .02), trimDk, s * .405, .655, 1.08), mesh(rbox(.05, .035, .34, .014), M.vinyl, s * .462, .93, 1.12), mesh(rbox(.016, .16, .34, .006), seatM, s * (half(.85, .82) - .034), .82, .80));
-  { const l = label('BAGGAGE 30 KG MAXIMUM', .012, { fg: '#222' }); at(l, 0, 1.03, 1.592, 0, PI); cab.add(l); }
+  for (const s of [-1, 1]) cab.add(mesh(rbox(.07, .115, 1.04, .02), trimDk, s * .405, .655, 1.08), mesh(rbox(.075, .035, .34, .014), M.vinyl, s * .4745, .93, 1.12), mesh(rbox(.016, .16, .34, .006), seatM, s * (half(.85, .82) - .034), .82, .80));
+  { const l = label('BAGGAGE 30 KG MAXIMUM', .012, { fg: '#222' }); at(l, 0, 1.03, 1.598, 0, PI); cab.add(l); }
   for (const s of [-1, 1]) {
     const x = s * .235, seat = at(group(), x, 0, 1.23), back = at(group(), 0, .67, .20, .20);
     seat.add(mesh(rbox(.40, .13, .47, .045), seatM, 0, .635, 0, .07), mesh(rbox(.27, .03, .38, .013), seatIn, 0, .70, 0, .07)); back.add(mesh(rbox(.40, .60, .09, .04, .08), seatM, 0, .31, 0), mesh(rbox(.27, .50, .03, .012, .05), seatIn, 0, .31, -.036), mesh(rbox(.24, .13, .07, .03, .04), seatM, 0, .66, .01));
@@ -129,7 +129,7 @@ function buildAT3() {
   cab.add(yokes); parts.pitch.objs = parts.roll.objs;
   { // levers between the seats and the centre pedestal
     cab.add(mesh(rbox(.034, .11, .56, .012), trimDk, 0, .62, 1.14));
-    const f = at(group(rod([0, 0, 0], [0, .035, -.27], .009, M.steel), mesh(cylZ(.0155, .115, 20), M.black, 0, .040, -.315, .13), mesh(cylZ(.006, .018, 12), M.redPlastic, 0, .048, -.378, .13)), 0, .70, 1.40); cab.add(f); bind('flaps', f, v => { f.rotation.x = v / 3 * .95; });
+    const f = at(group(rod([0, 0, 0], [0, .035, -.27], .009, M.steel), mesh(cylZ(.0155, .115, 20), M.black, 0, .040, -.315, .13), mesh(cylZ(.006, .018, 12), M.redPlastic, 0, .048, -.378, .13)), 0, .70, 1.40); cab.add(f, mesh(cylX(.026, .028), M.steel, 0, .69, 1.40)); bind('flaps', f, v => { f.rotation.x = v / 3 * .95; });
     const l = label('FLAPS\n0  15  30  40', .010, { fg: '#fff' }); at(l, 0, .6765, 1.30, -H); l.scale.multiplyScalar(.6); cab.add(l);
     const t = at(group(rod([0, 0, 0], [0, .075, 0], .005, M.steel), mesh(ball(.013), M.ivory, 0, .085, 0)), 0, .67, .93); cab.add(t); bind('trim', t, v => { t.rotation.x = .55 * v; });
     const tl = label('TRIM  DN - UP', .008, { fg: '#fff' }); at(tl, 0, .6765, .985, -H); tl.scale.multiplyScalar(.8); cab.add(tl);

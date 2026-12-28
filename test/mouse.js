@@ -14,9 +14,13 @@
   at(0, 0); for (let i = 0; i < 25; i++) scroll(-100); let off = 0, up = 0;
   fly(90, () => { if (F.onGround) off = Math.max(off, Math.abs(F.pos.z + 120)); else up ||= F.pos.x + 480; at(inv(F.onGround ? line(.02) : 0), F.ias > Plane.now.v.rotate ? inv(.45) : 0); return F.aglFt < 600; }); note('take-off', `run ${up | 0} m, off the line ${off.toFixed(1)} m`); check(F.aglFt >= 600 && off < 6, 'take-off');
   for (const [b, p] of [[20, 0], [5, 0], [-30, 0], [0, 0], [0, 3], [0, -3]]) { at(inv(b / 45), inv(p / 13)); fly(8, () => {}); check(!b || stick() * Math.sign(b) > Math.abs(b) / 45 * .2, 'the stick you see does not lean for bank ' + b); let e = 0, q = 0; fly(4, () => { e = Math.max(e, Math.abs(F.bank - b)); q = Math.max(q, Math.abs(F.pitch - 3 - p)); }); note(`asked for bank ${b}, nose ${3 + p}`, `worst error ${e.toFixed(1)} and ${q.toFixed(1)}`); check(e < 2 && q < 2, `bank ${b}, nose ${3 + p}`); }
-  FlightUI.paused = true; await begin('landing'); at(0, 0); const lvl = F.pitch; let want = 0;
-  fly(200, () => { if (F.onGround) { if (S.throttle > 0) scroll(100); at(inv(line(.02)), 0); return F.gs > 2; } const h = Math.max(0, (-350 - F.pos.x) * .0524), e = h - F.pos.y, flare = F.aglFt < 16; if (flare) scroll(100); else if (Math.random() < .1) scroll(e > 2 && F.vs < -200 ? -40 : e < -2 && F.vs > -500 ? 40 : 0);
-    at(inv(line(.006)), inv(flare ? Math.min(1, (8 - lvl) / 13) : (F.ias - Plane.now.v.approach - 1) * .05)); }); note('landing', 'touchdown ' + Math.round(F.touchdown?.fpm) + ' fpm, off the line ' + Math.abs((F.touchdown?.z ?? 0) + 120).toFixed(1) + ' m'); check(F.touchdown?.surface == 'runway' && F.touchdown.fpm < 800 && !F.crashed, 'landing');
+  FlightUI.paused = true; await begin('landing'); at(0, 0); let want = 0, tick = 0;   // want: degrees of nose above the level place in the ring
+  fly(200, () => { if (F.onGround) { if (S.throttle > 0) scroll(100); at(inv(line(.02)), 0); return F.gs > 2; }
+    // the nose holds the glide path and then lets the sink fade out over the last 25 ft; the wheel holds the speed
+    const low = (-350 - F.pos.x) * .0524 - F.pos.y, sink = Math.max(-900, Math.min(-100, F.aglFt < 25 ? -60 - 20 * F.aglFt : -320 + 40 * low)), fast = F.ias - Plane.now.v.approach;
+    want = Math.max(-8, Math.min(6, want + (sink - F.vs) * .008 / 60 * (F.aglFt < 25 ? 3 : 1)));
+    if (F.aglFt < 8) scroll(100); else if (tick++ % 12 == 0) scroll(fast < -1 ? -20 : fast > 1 ? 20 : 0);
+    at(inv(line(.006)), inv(want / 13)); }); note('landing', 'touchdown ' + Math.round(F.touchdown?.fpm) + ' fpm, off the line ' + Math.abs((F.touchdown?.z ?? 0) + 120).toFixed(1) + ' m'); check(F.touchdown?.surface == 'runway' && F.touchdown.fpm < 600 && !F.crashed, 'landing');
   FlightUI.paused = true; await begin('landing', 200); at(-1.5, 0); fly(1, () => {}); check(Math.abs(F.bank) < 5, 'tips over on the way from the menu');
   await W(1100); at(0, 0); for (let i = 0; i < 25; i++) scroll(-100); setCtl('flaps', 0); fly(40, () => {}); note('landing broken off', Math.round(F.vs) + ' fpm'); check(F.vs > 100 && !F.crashed, 'full power in the ring does not climb');
   steer(before); document.querySelector('#fdlg').close(); return [bad.length ? 'FAIL: ' + bad.join('; ') : 'ok', Plane.now.id, ...log].join('\n');

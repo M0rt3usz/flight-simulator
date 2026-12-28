@@ -75,7 +75,7 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
     const cover = group(mesh(rbox(.03, .03, .14, .01), M.redPlastic, x, yp - .004, z - .17), mesh(rbox(.045, .20, .003, .001), M.redPlastic, x, yp - .115, z - .12)), t = label('REMOVE BEFORE FLIGHT', .017, { fg: '#fff' }); at(t, x, yp - .115, z - .1225, 0, PI, H); t.scale.y = -1; cover.add(t); w.add(cover);
     bind('pitotCover', cover, v => { cover.position.set(0, -.4 * (1 - v), -.25 * (1 - v)); cover.visible = v > .02; }); for (const m of tubes) bind('pitotCover', m);
   }
-  { const z = 2.17, th = .72, p = sec(z, th), e = .01, a = sec(z, th + e), n = V(-(a[1] - p[1]), -(p[0] - a[0]), 0).normalize().multiplyScalar(-1); n.x = -abs(n.x); n.y = abs(n.y); const h = at(group(mesh(cyl(.05, .006, 32), M.darkSteel)), -p[0], p[1], z), cap = group(mesh(cyl(.042, .012, 32), M.alu, 0, .008, 0), mesh(rbox(.06, .012, .012, .003), M.redPlastic, 0, .018, 0)); h.quaternion.setFromUnitVectors(UPY, n); h.add(cap); air.add(h); bind('capL', cap, v => { cap.position.y = .10 * sin(min(1, v) * PI) + .012 * v; cap.position.z = .11 * v; cap.rotation.y = 3 * v; });
+  { const z = 2.17, th = .72, p = sec(z, th), e = .01, d = (a, b) => V(...a).sub(V(...b)), n = d(sec(z, th + e), p).cross(d(sec(z + e, th), p)).normalize(); if (n.y < 0) n.negate(); n.x = -n.x; const h = at(group(mesh(cyl(.05, .006, 32), M.darkSteel)), -p[0], p[1], z), cap = group(mesh(cyl(.042, .012, 32), M.alu, 0, .008, 0), mesh(rbox(.06, .012, .012, .003), M.redPlastic, 0, .018, 0)); h.quaternion.setFromUnitVectors(UPY, n); h.add(cap); air.add(h); bind('capL', cap, v => { cap.position.y = .10 * sin(min(1, v) * PI) + .012 * v; cap.position.z = .11 * v; cap.rotation.y = 3 * v; });
     const l = label('FUEL 70 L\nMOGAS / 100LL', .016, { bg: '#f5f5f2', fg: '#a01818' }); l.position.set(0, .004, .078); l.rotation.set(-H, 0, 0); h.add(l); }
 
   // ---- tail. Heights hang from the top of the body at the rudder hinge, so the tail follows the body's shape
@@ -96,15 +96,16 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
     for (const y of [y0, y1]) g.add(mesh(surf((u, v) => pt(y, u, lerp(-1, 1, v)), 20, 2), white2)); return g;
   }
   air.add(slab(top(3.5) - .05, HC, finLE, y => max(finLE(y) + .02, hz(max(y, Y0)) - .008), false, 40));
-  const R = group(slab(Y0 + .012, Y0 + .19, hz, rTE, true, 14), slab(Y0 + .19, Y0 + .56, hz, () => 4.95, true, 8), slab(Y0 + .5601, HC + .001, hz, rTE, true, 10), slab(HC + .008, YT, finLE, rTE, false, 24), mesh(cyl(.022, .012), M.black, 0, YT - .008, 4.66));
+  const R = group(slab(Y0 + .012, Y0 + .19, hz, rTE, true, 14), slab(Y0 + .19, Y0 + .56, hz, () => 4.95, true, 8), slab(Y0 + .5601, HC + .001, hz, rTE, true, 10), slab(HC + .001, HC + .008, hz, rTE, true, 1), slab(HC + .008, YT, finLE, rTE, false, 24), mesh(cyl(.022, .012), M.black, 0, YT - .008, 4.66));
   lamp('bcn', R, lathe([[.021, 0], [.025, .02], [.025, .05], [.018, .07], [0, .076]]), 0, YT - .004, 4.66, 0xff1a10, 6, 1.3);
+  for (const d of [.10, .46, .84]) { const y = Y0 + d, z = hz(y) - .004, L = finLE(y), w = naca((z - L) / (rTE(y) - L), 1) * TH(y); air.add(rod([-w, y, z], [w, y, z], .010, M.steel)); }   // hinge pins across the gap
   const rudder = hinge(R, [0, Y0, 4.165], [0, .97, .43]); air.add(rudder);
   for (const s of [-1, 1]) air.add(rod([s * .018, HC - .01, 4.56], [s * .19, HC - .005, 5.06], .0028, M.black, .0018));      // VOR aerial
   // all-moving tailplane: straight, with the same flat-cut tips and a full-width anti-servo tab
   const SY = Y0 - .08, SZ = 3.95, SC = .76, SR = 1.17, stSpan = (a, b) => t => ({ p: [lerp(a, b, t), SY, SZ], ch: SC, t: .10, m: 0 }), tail = group(), tabs = [];
   for (const s of [-1, 1]) {
     const t = group(); t.scale.x = s; tail.add(t); t.add(foil(stSpan(0, SR), 0, .85, white, { ns: 24 }), foil(stSpan(1.02, SR), .85, 1, white, { ns: 4 }), tip(stSpan(SR, SR)(0), SR, .035, .115, 0, blue2, 48).g);
-    const tb = hinge(foil(stSpan(.10, 1.01), .86, 1, white, { ns: 20 }), [.10, SY, SZ + .86 * SC], [1, 0, 0]); t.add(tb); tabs.push(tb);
+    const tb = hinge(foil(stSpan(.10, 1.01), .86, 1, white, { ns: 20 }), [.10, SY, SZ + .86 * SC], [1, 0, 0]); t.add(tb, rod([.11, SY, SZ + .855 * SC], [1.0, SY, SZ + .855 * SC], .0055, M.steel)); tabs.push(tb);
   }
   const stab = hinge(tail, [0, SY, SZ + .27 * SC], [1, 0, 0]); air.add(stab);
   // aerials behind the canopy, tail tie-down hook, drain

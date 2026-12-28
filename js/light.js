@@ -21,6 +21,9 @@ const SUN = V(-.60, .56, -.57).normalize();   // where the sun stands over the r
 		#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
 		if(receiveShadow&&dot(geometryNormal,directLight.direction)>0.)directLight.color*=getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]);
 		#endif`);
+  // lamps with a short reach hang in the cabin: they stop at its walls and ceiling, or they would shine through onto the wing. The airplane never moves in the scene, so the box stays put
+  const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );'; console.assert(C.lights_fragment_begin.includes(lamp), 'three changed its light code');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(lamp, lamp + 'if(pointLight.distance<4.){vec3 p=(geometryPosition-viewMatrix[3].xyz)*mat3(viewMatrix);if(abs(p.x)>.6||p.y>1.955)directLight.color=vec3(0.);}');
 }
 const Light = (() => {
   const RES = innerWidth < 800 ? 2048 : 4096, SOFT = .0047 * 1.5;   // half the sun's width in the sky, a little exaggerated
