@@ -6,7 +6,8 @@ window.AP = (() => {   // speeds and flaps follow the airplane being flown
   const bank = b => { setCtl('roll', (cl(b, -25, 25) - F.bank) * .035); setCtl('rudder', F.slip * .6); };
   const run = (sec, fn) => { FlightUI.paused = true; let t = 0; for (; t < sec && !F.crashed; t += 1 / 60) { if (fn(t) === false) break; tick(); } dirty = true; return { t: +t.toFixed(1), x: F.pos.x | 0, z: F.pos.z | 0, alt: F.altFt | 0, agl: F.aglFt | 0, ias: F.ias | 0, hdg: F.hdg | 0, vs: F.vs | 0, rpm: S.rpm | 0, crashed: F.crashed }; };
   const takeoff = () => { I = 0; const { id, v } = Plane.now; if (id != 'c152') setCtl('flaps', 1); setCtl('throttle', 1); S.brake = 0; return run(60, () => { if (F.onGround) { setCtl('rudder', dh(130) * .12); setCtl('pitch', id == 'an2' ? (F.ias < v.rotate - 7 ? -.5 : .7) : F.ias > v.rotate ? .45 : 0);   // the An-2 lifts its tail first
-     setCtl('roll', -F.bank * .03); } else { bank(dh(130) * 1.5); nose(cl(6 + (F.ias - v.climb) * .8, -5, 12)); if (F.aglFt > 300) setCtl('flaps', 0); } return F.aglFt < 500; }); };
+     setCtl('roll', -F.bank * .03); } else { bank(dh(130) * 1.5); nose(cl(6 + (F.ias - v.climb) * .8, F.aglFt < 100 ? 3 : -5, 12));   // never dives for speed near the ground
+      if (F.aglFt > 300) setCtl('flaps', 0); } return F.aglFt < 500; }); };
   const cruise = (hdg, alt, until, sec = 400, ias = 85) => run(sec, () => { bank(dh(hdg) * 1.2); const e = alt - F.altFt; setCtl('throttle', cl(.55 + e * .004 + (ias - F.ias) * .02, 0, 1)); nose(cl(2 + e * .03 - F.vs * .006, -8, 9)); return !until(); });
   const land = () => run(300, () => {
     const d = -500 - F.pos.x, want = max(0, (d + 150) * .0524), err = want - F.pos.y;
