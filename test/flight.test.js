@@ -1,0 +1,87 @@
+// Flies both airplanes with a simple autopilot and compares them with handbook-like numbers. Run: node test/flight.test.js
+const { S, setPlane } = require('../js/systems.js'), { Plane } = require('../js/planes.js'), { F, stepFlight, resetFlight } = require('../js/flight.js');
+const H = 1 / 60, flat = { height: () => 0, surface: () => 'runway' }, bad = [];
+const check = (what, v, lo, hi) => { const ok = v >= lo && v <= hi; console.log((ok ? 'ok   ' : 'FAIL ') + Plane.now.id + ' ' + what + ': ' + (+v).toFixed(2) + `  (${lo} to ${hi})`); if (!ok) bad.push(Plane.now.id + ' ' + what); };
+const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+// engine speed for a throttle setting, the same curve systems.js eases toward
+const eng = (thr, ias = F.ias) => { const R = Plane.now.rpm; return ((R.idle + (R.full - R.idle) * thr ** .75) ** 2.6 + (R.unload * ias) ** 2.6) ** (1 / 2.6); };
+const ctl = o => Object.assign(S, { pitch: 0, roll: 0, rudder: 0, trim: 0, flaps: 0, flapPos: 0, brake: 0, pbrk: 0, chocks: 0, rpm: eng(1, 0) }, o);
+const run = (s, fn) => { for (let i = 0; i < s / H; i++) { if (fn && fn(i * H) === false) return i * H; stepFlight(H, flat); if (F.crashed) return i * H; } return s; };
+const level = () => { S.roll = cl(-F.bank * .03 - 0, -1, 1); S.rudder = cl(F.slip * .8, -1, 1); };
+let I = 0, hp = 4; const holdPitch = p => { S.pitch = cl((p - F.pitch) * .08 - F.omega.x * 1.2 + I, -1, 1); I = cl(I + (p - F.pitch) * .0006, -1, 1); };
+const holdIas = v => { if (F.ias) hp = cl(hp + (F.ias - v) * .012, -6, 14); holdPitch(cl(hp + (F.ias - v) * .9, -12, 16)); };
+const air = (ias, o = {}, alt = 300) => { I = 0; ctl(o); const r = resetFlight({ pos: { x: 0, y: alt, z: 0 }, hdg: 40, ias, vs: 0, flaps: Plane.now.flaps.indexOf(o.flapPos || 0) }); S.trim = r.trim; return r; };
+
+function suite(id, n) {
+setPlane(id); n.v = Plane.now.v; F.wind = { x: 0, y: 0, z: 0 }; F.turbulence = 0;
+ctl({ rpm: 0, pbrk: 1 }); resetFlight('ramp'); run(30); check('parked creep, cm', 100 * Math.hypot(F.pos.x, F.pos.y, F.pos.z), 0, 2); check('parked pitch', F.pitch, -2, 3);
+
+ctl(id == 'at3' ? { flaps: 1, flapPos: 15 } : {}); resetFlight('runway'); let roll = 0;
+run(60, () => { S.rudder = cl((130 - F.hdg) * .12 - F.omega.y * -0, -1, 1); S.pitch = F.ias > n.v.rotate ? .5 : 0; S.roll = cl(-F.bank * .03, -1, 1); S.rpm = eng(1); if (F.aglFt > 1.5 && !roll) roll = F.pos.x + 480; return F.aglFt < 40; });
+check('ground run, m', roll, ...n.run); check('lift-off centre-line error, m', Math.abs(F.pos.z + 120), 0, 8); check('no crash on take-off', F.crashed ? 1 : 0, 0, 0);
+
+air(67, { rpm: eng(1, 67) }, 30); run(25, () => { level(); holdIas(67); }); let a0 = F.altFt; run(20, () => { level(); holdIas(67); }); check('climb at 67 kt, fpm', (F.altFt - a0) * 3, ...n.climb); check('climb speed', F.ias, 63, 71);
+
+air(100, { rpm: eng(1, 100) }, 20); { let z = F.altFt; run(90, () => { S.rpm = eng(1); level(); holdPitch(cl((z - F.altFt) * .06 - F.vs * .006, -10, 10)); }); } check('full-power level speed', F.ias, ...n.top);
+
+for (const [fl, lo, hi] of [[0, ...n.vs], [Plane.now.flaps[3], ...n.vs0]]) { const r = air(60, { flapPos: fl, rpm: eng(0, 50) }, 900); let v = 99, horn = 0, drop = 0; run(60, t => { level(); I = 0; S.pitch = cl(t * .04, 0, 1); if (F.stall > .3 && !horn) horn = F.ias; v = Math.min(v, F.ias); if (F.stall > .95) drop = t; return !drop; }); if (drop) run(3, () => { S.pitch = 1; }); check(`slowest speed, flaps ${fl}`, v, lo, hi); check(`horn, flaps ${fl}`, horn, lo, hi + 14); S.pitch = -.25; run(6, level); S.pitch = 0; run(10, level); check(`recovers, flaps ${fl}`, F.stall, 0, .3); }
+
+air(60, { rpm: eng(0, 60) }, 900); run(15, () => { level(); holdIas(60); }); a0 = F.pos.y; { const z0 = F.pos.z; run(30, () => { level(); holdIas(60); }); check('glide ratio at 60 kt', (z0 - F.pos.z) / (a0 - F.pos.y), 7.5, 10.5); }
+
+{ const r = resetFlight('air'); ctl({ rpm: r.rpm, trim: r.trim }); let lo = 999, hi = 0; run(60, () => { lo = Math.min(lo, F.ias); hi = Math.max(hi, F.ias); }); check('hands off, slowest', lo, 80, 95); check('hands off, fastest', hi, 94, 112); check('hands off, bank after 60 s', Math.abs(F.bank), 0, 25); }
+{ const r = air(90, {}); S.rpm = r.rpm; let p = 0; S.roll = 1; run(1.2, () => { p = Math.max(p, -F.omega.z * 57.3); }); check('roll rate at 90 kt', p, ...n.roll); check('roll goes right', F.bank, 20, 90); }
+{ const r = air(90, {}); S.rpm = r.rpm * 1.03; const h = F.hdg; run(20, () => { S.roll = cl((30 - F.bank) * .03, -1, 1); S.rudder = cl(F.slip * .8, -1, 1); holdPitch(cl(3 - F.vs * .006, -5, 9)); }); check('turn rate at 30 bank', F.turnRate, 5.2, 8.2); }
+{ // turn coordinator: true in a standard-rate turn either way, leads with the roll, still when level
+  for (const d of [1, -1]) { const r = air(90, {}); S.rpm = r.rpm * 1.01; let n = 0, g = 0, w = 0, lead = 0; run(30, t => { S.roll = cl((d * 14.5 - F.bank) * .03, -1, 1); S.rudder = cl(F.slip * .8, -1, 1); holdPitch(cl(3 - F.vs * .006, -5, 9)); if (t < .5) lead = Math.max(lead, d * (F.turnGyro - F.turnRate)); if (t > 20) { n++; g += F.turnGyro; w += F.turnRate; } }); check('turn needle against true rate', g / w, .93, 1.07); check('standard rate held', d * w / n, 2.7, 3.3); check('needle leads with the roll', lead, 3, 40); }
+  const r = air(90, {}); S.rpm = r.rpm; run(10, level); check('turn needle level', Math.abs(F.turnGyro), 0, .4); }
+{ const r = air(90, {}); S.rpm = r.rpm; S.pitch = .3; let g = 0; run(2, () => { level(); g = Math.max(g, F.g); }); check('g from 30 % pull at 90 kt', g, 1.2, 2.6); check('pull raises the nose', F.pitch, 4, 40); S.pitch = 0; const h = F.hdg; S.rudder = 1; run(1.5); check('right rudder yaws right', ((F.hdg - h + 540) % 360) - 180, 3, 40); }
+
+{ ctl({ rpm: eng(0, 0) }); resetFlight({ pos: { x: -480, y: 0, z: -120 }, hdg: 130, ias: 0 }); F.vel = { x: 25.7, y: 0, z: 0 }; S.brake = 1; stepFlight(H, flat); const x = F.pos.x; run(30, () => { S.rudder = cl((130 - F.hdg) * .1, -1, 1); return F.gs > .5; }); check('stop from 50 kt, m', F.pos.x - x, 40, 200); }
+
+// approach and landing with a keyboard-like pilot: two flap stages, 62 kt, flare from 5 m
+{ const r = resetFlight('final'); ctl({ flaps: 2, flapPos: Plane.now.flaps[2], trim: r.trim, rpm: r.rpm }); I = 0; let rpm = r.rpm;
+  run(240, () => { const d = -500 - F.pos.x, want = Math.max(0, (d + 150) * .0524), err = want - F.pos.y; S.rudder = cl(F.slip * .5 + (F.onGround ? (130 - F.hdg) * .1 : 0), -1, 1); S.roll = cl((cl((-120 - F.pos.z) * .2 + F.vel.z * -1.2 + (130 - F.hdg) * .3, -12, 12) - F.bank) * .04, -1, 1);
+    if (F.onGround) { S.rpm = eng(0, 0); S.brake = F.gs < 45 ? .7 : 0; S.pitch = .1; return F.gs > 1; }
+    if (F.pos.y > 4.5) { S.rpm = cl(rpm + (err * 40 + (-F.vel.y - 1.7) * 120) * Plane.now.gear, eng(0), eng(1)); holdIas(62); } else { S.rpm = eng(0); holdPitch(cl(6 + (-F.vel.y - 1) * 4, 2, 9)); } });
+  check('landing crash', F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed, F.touchdown); check('touchdown, fpm', F.touchdown?.fpm ?? 9999, 0, 350); check('touchdown x', F.touchdown?.x ?? 9999, -500, 100); check('stopped', F.gs, 0, 1.2); }
+
+{ resetFlight('ramp'); let t = process.hrtime.bigint(), n = 0, nan = 0; F.turbulence = 1; F.wind = { x: 5, y: 0, z: 3 };
+  for (let i = 0; i < 36000; i++) { if (i % 40 == 0) ctl({ pitch: Math.random() * 2 - 1, roll: Math.random() * 2 - 1, rudder: Math.random() * 2 - 1, trim: Math.random() * 2 - 1, flapPos: Math.random() * 30, rpm: Math.random() * 2500 * Plane.now.gear }); if (F.crashed || i % 1500 == 0) { resetFlight('air'); n++; } stepFlight(H, flat); if (![F.pos.x, F.pos.y, F.pos.z, F.ias, F.pitch, F.bank, F.hdg, F.g, F.stall, F.turnRate, F.slip].every(isFinite)) nan++; }
+  check('NaN frames', nan, 0, 0); check('ms per frame', Number(process.hrtime.bigint() - t) / 1e6 / 36000, 0, .3); }
+F.wind = { x: 0, y: 0, z: 0 }; F.turbulence = 0;
+// spin: full back stick and full rudder at the stall winds up, opposite rudder and stick forward stops it
+{ air(55, { rpm: eng(0, 50) }, 2500); run(6, t => { S.pitch = cl(t * .2, 0, 1); }); let w = 0, turned = 0, h = F.hdg; run(10, () => { S.pitch = 1; S.rudder = 1; w = Math.max(w, Math.abs(F.turnRate)); turned += Math.abs(F.turnRate) * H; }); check('spin, fastest turn, deg/s', w, 60, 320); check('spin, degrees turned', turned, 270, 2200);
+  const t = run(12, () => { S.rudder = F.turnRate > 8 ? -1 : 0; S.pitch = -.5; return !(Math.abs(F.turnRate) < 10 && F.stall < .2); }); check('spin recovery, s', t, 0, 6); run(8, () => { level(); holdPitch(2); S.pitch = cl(S.pitch, -1, .45); }); check('flies away from the spin', F.crashed ? 1 : 0, 0, 0); }
+// limits: a long dive or a hard pull breaks it, ordinary flying does not
+{ air(110, { rpm: eng(1, 110) }, 3000); run(40, () => { level(); holdPitch(-35); }); check('dive past the red line breaks it', /limit/.test(F.crashed) ? 1 : 0, 1, 1); air(100, { rpm: eng(.6, 100), flapPos: Plane.now.flaps[1] }, 900); run(1); check('flap speed warning', /Flaps/.test(F.warn) ? 1 : 0, 1, 1); }
+// wind: slower near the ground, full strength above
+{ F.wind = { x: -6, y: 0, z: 0 }; F.turbulence = 0; air(80, { rpm: eng(.6, 80) }, 600); run(1); const up = Math.abs(F.tas * .514 - Math.hypot(F.vel.x, F.vel.y, F.vel.z)); F.wind = { x: 0, y: 0, z: 0 }; check('has wind aloft', up, .2, 7); }
+
+// taxi: a little power rolls it, idle does not run away, the pedals turn it in both directions, brakes hold full power
+{ ctl({ rpm: eng(0, 0) }); resetFlight('ramp'); run(60); check('idle taxi speed, kt', F.gs, 0, 12); ctl({ rpm: eng(.25, 0) }); resetFlight('ramp'); run(40, () => { S.brake = F.gs > 10 ? .3 : 0; S.rudder = 0; }); check('taxi at quarter power, kt', F.gs, 4, 14); check('taxi straight, heading change', Math.abs(((F.hdg - 40 + 540) % 360) - 180), 0, 6);
+  for (const s of [1, -1]) { const h = F.hdg; run(3, () => { S.rudder = s; S.brake = F.gs > 10 ? .3 : 0; }); S.rudder = 0; check(`taxi turn ${s > 0 ? 'right' : 'left'}, deg`, s * (((F.hdg - h + 540) % 360) - 180), 15, 170); check('taxi turn stays upright', Math.abs(F.bank), 0, 5); run(3, () => { S.brake = F.gs > 10 ? .3 : 0; }); }
+  ctl({ rpm: eng(1, 0), brake: 1 }); resetFlight('ramp'); run(10); check('brakes hold full power, m', Math.hypot(F.pos.x, F.pos.z), 0, 1); }
+// 10 kt straight across the runway, from both sides
+for (const w of [5.1, -5.1]) { F.wind = { x: 0, y: 0, z: w }; ctl(id == 'at3' ? { flaps: 1, flapPos: 15 } : {}); resetFlight('runway'); let off = 0;
+  run(60, () => { const z = F.pos.z + 120; S.rpm = eng(1); if (F.onGround) { off = Math.max(off, Math.abs(z)); S.rudder = cl((130 - F.hdg - z * .8 - F.vel.z * 1.5) * .12, -1, 1); S.roll = cl(-w * .1 - F.bank * .03, -1, 1); S.pitch = F.ias > n.v.rotate + 4 ? .5 : 0; } else { level(); holdPitch(7); } return F.aglFt < 40; }); check('crosswind take-off, off the centre line, m', off, 0, 9); check('crosswind take-off survives', F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed);
+  // approach tracks the centre line with the nose into the wind, then lands in that attitude
+  const r = resetFlight('final'); F.wind = { x: 0, y: 0, z: w }; ctl({ flaps: 2, flapPos: Plane.now.flaps[2], trim: r.trim, rpm: r.rpm }); I = 0; hp = 4; let rpm = r.rpm, miss = 0;
+  run(240, () => { const d = -500 - F.pos.x, want = Math.max(0, (d + 150) * .0524), err = want - F.pos.y, z = F.pos.z + 120; if (F.pos.x > -500) miss = Math.max(miss, Math.abs(z));
+    if (F.onGround) { S.rpm = eng(0, 0); S.brake = F.gs < 45 ? .7 : 0; S.pitch = .1; S.roll = cl(-w * .1 - F.bank * .03, -1, 1); S.rudder = cl((130 - F.hdg - z * .4 - F.vel.z * 1.5) * .1, -1, 1); return F.gs > 1; }
+    S.rudder = cl(F.slip * .5, -1, 1); S.roll = cl((cl(-z * .12 - F.vel.z * 1.6, -15, 15) * 1 - F.bank) * .04, -1, 1);
+    if (F.pos.y > 4.5) { S.rpm = cl(rpm + (err * 40 + (-F.vel.y - 1.7) * 120) * Plane.now.gear, eng(0), eng(1)); holdIas(65); } else { S.rpm = eng(0); holdPitch(cl(6 + (-F.vel.y - 1) * 4, 2, 9)); } });
+  check('crosswind landing survives', F.crashed ? 1 : 0, 0, 0); if (F.crashed) console.log(F.crashed, F.touchdown); check('crosswind landing, off the centre line, m', miss, 0, 11); F.wind = { x: 0, y: 0, z: 0 }; }
+// slow and fast screens fly the same
+{ const fly = h => { ctl({ rpm: eng(1, 60) }); const r = resetFlight({ pos: { x: 0, y: 500, z: 0 }, hdg: 40, ias: 80 }); S.trim = r.trim; for (let t = 0; t < 20 - 1e-9; t += h) { S.pitch = t > 2 && t < 4 ? .3 : 0; S.roll = t > 6 && t < 7 ? .4 : 0; stepFlight(h, flat); } return [F.ias, F.altFt, F.bank, F.hdg]; }, a = fly(1 / 20), b = fly(1 / 144); check('20 against 144 Hz, kt', Math.abs(a[0] - b[0]), 0, 1.5); check('20 against 144 Hz, ft', Math.abs(a[1] - b[1]), 0, 25); check('20 against 144 Hz, bank', Math.abs(a[2] - b[2]), 0, 4); }
+// the trim wheel can hold every normal speed by itself, with something left over
+for (const [what, ias, fl, vs] of [['climb', n.v.climb, 0, 600], ['approach', n.v.approach, 2, -330], ['full flaps', n.v.approach - 4, 3, -400], ['glide', n.v.glide, 0, -700], ['fast cruise', 105, 0, 0]]) { const r = resetFlight({ pos: { x: 0, y: 500, z: 0 }, hdg: 40, ias, vs, flaps: fl }); check('trim for ' + what, r.trim, -.9, .9); }
+// flaps out at approach speed: the nose moves, but one hand can hold it
+{ const r = air(75, {}); S.rpm = r.rpm; const h0 = F.altFt; let g = 0; run(6, t => { S.flapPos = Math.min(Plane.now.flaps[1], S.flapPos + Plane.now.flapRate * H); level(); g = Math.max(g, F.g); }); check('first flaps, balloon in 6 s, ft', F.altFt - h0, -30, 140); check('first flaps, g', g, .9, 1.6); }
+// engine out at 1,000 ft: glides about a mile and a half at best glide speed and can be flared
+{ air(n.v.glide, { rpm: 0 }, 305); S.rpm = 0; const z0 = F.pos.z; run(150, () => { level(); S.rpm = F.ias > 40 ? 11 * Plane.now.gear * F.ias : 0; F.pos.y > 7 ? holdIas(n.v.glide) : holdPitch(cl(5 + (-F.vel.y - 1) * 4, 2, 10)); return !F.onGround; }); check('engine out, glide from 1,000 ft, km', (z0 - F.pos.z) / 1000, 1.9, 3.4); check('engine out, touchdown, fpm', F.touchdown?.fpm ?? 9999, 0, 450); check('engine out, survives', F.crashed ? 1 : 0, 0, 0); }
+// full fuel against nearly empty: lighter climbs better
+{ const climb = l => { S.fuelL = l; S.fuelR = 0; air(67, { rpm: eng(1, 67) }, 30); run(20, () => { level(); holdIas(67); }); const a = F.altFt; run(20, () => { level(); holdIas(67); }); return (F.altFt - a) * 3; }, heavy = climb(Plane.now.fuel[0] + Plane.now.fuel[1]), light = climb(1); [S.fuelL, S.fuelR] = Plane.now.fuel; check('climb gained by burning the fuel off, fpm', light - heavy, 10, 150); }
+}
+suite('c152', { run: [170, 330], climb: [640, 800], top: [102, 113], vs: [37, 44], vs0: [31, 39], roll: [38, 65] });
+suite('at3', { run: [110, 230], climb: [730, 950], top: [112, 121], vs: [44, 53], vs0: [39, 46], roll: [48, 100] });   // published: 160 m, 730 to 906 fpm, 116 to 119 kt, 45 kt
+if (bad.length) { console.log(bad.length + ' failed'); process.exitCode = 1; } else console.log('flight ok');

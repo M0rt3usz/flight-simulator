@@ -1,0 +1,43 @@
+# Cessna 152 and AT-3 flight simulator
+
+A flight simulator that runs in the browser, with two airplanes: a Cessna 152 and an Aero AT-3. Every switch, lever and knob in both cockpits works. You can start the engine by the checklist, fly a circuit, or walk round the parked airplane.
+
+## Run it
+
+Serve the folder and open the page (three.js and the fonts load from the internet):
+
+```
+python -m http.server 8152
+```
+
+Then go to http://localhost:8152/
+
+## Keys
+
+| Key | Does |
+|---|---|
+| Arrows | Pitch and bank |
+| W, S | Power |
+| A, D | Rudder and ground steering |
+| F, Shift F | Flaps, or use the flap buttons |
+| T, G | Trim |
+| B or Space | Brakes |
+| C | Next camera |
+
+Press **Walk** when stopped to get out: W A S D to walk, Shift to run, E to get back in.
+
+## Tests
+
+```
+node test/systems.test.js
+node test/flight.test.js
+node test/walk.test.js
+```
+
+`test/pick.js`, `test/keys.js` and `test/fly.js` are pasted into the page's console.
+
+## How it is put together
+
+Plain scripts, no build step. `planes.js` holds each airplane's numbers, `systems.js` the engine and electrics, `flight.js` the flight model, `airframe.js` and `cockpit.js` the Cessna, `at3.js` and `at3wing.js` the AT-3, `world.js` the scenery, `walk.js` walking, `fx.js` ambient occlusion and motion blur, `main.js` the camera and controls.
+
+This is a game, not a training device. It is not connected with Cessna or Aero.

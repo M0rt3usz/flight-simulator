@@ -1,0 +1,13 @@
+body.walking :is(#hud,#coach,#pad,#map,#stallWarn,#rpmBox),body.walking.flying #flapBar{display:none}   /* parked, the flap buttons stay: you can watch the flaps move */
+@media(pointer:coarse){body.walking #flapBar{display:none}}
+header #walkBtn:disabled{opacity:.55;cursor:not-allowed}
+#walkHint{position:absolute;left:16px;top:68px;width:min(400px,100% - 32px);background:var(--bg);border-radius:6px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center}
+#walkHint p{margin:0;flex:1}#walkHint button{flex:none;background:var(--red);color:#fff;font-weight:500}
+#walkStick{display:none;position:absolute;right:16px;bottom:16px;width:124px;height:124px;border-radius:50%;background:color-mix(in srgb,var(--bg) 72%,transparent);touch-action:none;user-select:none;-webkit-user-select:none}
+body.walking #walkStick{display:block}
+#walkStick i{position:absolute;left:39px;top:39px;width:46px;height:46px;border-radius:50%;background:var(--red);pointer-events:none}
+/* the control card stays while exploring: beside it on wide screens, above it on narrow ones */
+@media(pointer:coarse){body.walking:not(.flying) #card{max-width:calc(100% - 172px)}}
+@media(max-width:600px){#walkHint{left:8px;top:62px;width:calc(100% - 16px)}}
+@media(max-width:600px) and (pointer:coarse){body.walking:not(.flying) #card{max-width:none}body.walking:not(.flying) #walkStick{bottom:212px}}
+@media(max-height:480px){body.walking #card{width:auto;max-width:300px}body.walking #card p{display:none}}   /* a phone on its side: keep the airplane in sight */

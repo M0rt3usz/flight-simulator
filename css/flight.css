@@ -1,0 +1,45 @@
+body.flying #card,body.flying #rpmBox{display:none}
+#hud{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;background:var(--bg);border-radius:6px;overflow:hidden;max-width:calc(100% - 16px)}
+#hud div{padding:7px 14px 8px;min-width:78px;text-align:center;font-size:14px;color:var(--soft);white-space:nowrap}#hud div+div{border-left:1px solid var(--line)}
+#hud b{display:block;font:600 27px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+#stallWarn{position:absolute;left:50%;top:38%;transform:translateX(-50%);background:var(--red);color:#fff;font:600 26px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:10px 18px;border-radius:6px;text-align:center}
+#coach{position:absolute;left:16px;top:68px;width:min(380px,100% - 32px);background:var(--bg);border-radius:6px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+#coach p{margin:0;flex:1 1 100%}#coach button{background:var(--on);font-weight:500}
+#map{position:absolute;right:16px;bottom:16px;width:200px;height:200px;border-radius:6px;inset:auto 16px 16px auto;border:3px solid var(--bg);background:#7c8a4c}
+#flapBar{position:absolute;right:16px;bottom:92px;background:var(--bg);border-radius:6px;padding:6px 8px 8px;width:232px}
+#flapNow{font:600 20px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}#flapNote{display:block;font-size:14px;color:var(--soft)}#flapNote:empty{display:none}
+#flapBar div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:3px}#flapBar button{padding:0;background:var(--on);font-weight:600}
+#flapBar [aria-pressed=true]{background:var(--red);color:#fff}#flapBar.moving [aria-pressed=true]{background:var(--on);color:var(--ink);box-shadow:inset 0 0 0 3px var(--red)}
+body.flying #flapBar{bottom:228px}
+#fdlg{border:0;border-radius:8px;padding:20px 22px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--bg);color:var(--ink)}
+#fdlg::backdrop{background:rgba(28,14,14,.5)}
+#fdlg h2{font:600 28px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 8px}#fdlg p{margin:4px 0 12px;color:var(--soft)}
+#fdlg .go{display:block;width:100%;text-align:left;background:var(--on);margin:0 0 6px;padding:9px 14px}#fdlg .go b{display:block}#fdlg .go span{color:var(--soft);font-size:15px}
+#fdlg .go:hover,#fdlg .acts button:hover{outline:2px solid var(--gold);outline-offset:-2px}
+#fdlg .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#fdlg .acts button{background:var(--on);font-weight:500}#fdlg .acts .main{background:var(--red);color:#fff}
+#fdlg fieldset{border:0;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center}#fdlg legend{float:left;margin-right:16px;font-weight:600}#fdlg label{display:flex;gap:8px;align-items:center;min-height:44px}#fdlg input{accent-color:var(--red);width:20px;height:20px}
+#fdlg dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}#fdlg dt{font-weight:600}#fdlg dd{margin:0;color:var(--soft)}
+#pad{position:absolute;inset:auto 8px 8px;display:flex;justify-content:space-between;align-items:flex-end;gap:6px;pointer-events:none;user-select:none;-webkit-user-select:none}
+#pad>*{pointer-events:auto;touch-action:none}
+#stick{width:124px;height:124px;border-radius:50%;background:color-mix(in srgb,var(--bg) 72%,transparent);position:relative;flex:none}
+#stick i{position:absolute;left:39px;top:39px;width:46px;height:46px;border-radius:50%;background:var(--red)}
+#keys{display:grid;grid-template-columns:repeat(3,minmax(44px,58px));gap:5px}#keys button{padding:0 2px;font-size:14px;font-weight:500;background:var(--bg);min-height:46px}#keys button:active{background:var(--gold)}
+#thr{width:56px;height:146px;background:color-mix(in srgb,var(--bg) 72%,transparent);border-radius:6px;position:relative;flex:none}#thr i{position:absolute;inset:auto 4px 4px;height:34px;border-radius:4px;background:#1c1011;color:#fff;font:500 13px/34px Barlow,sans-serif;text-align:center}
+@media(prefers-reduced-motion:no-preference){#stallWarn{animation:sw .5s steps(2) infinite}@keyframes sw{50%{background:#5d0d11}}}
+body.touch.flying #hud{bottom:auto;top:62px}body.touch #hud div{padding:5px 9px;min-width:56px;font-size:12px}body.touch #hud b{font-size:21px}body.touch #hud .x{display:none}
+body.touch #coach{top:122px;left:8px;width:min(360px,100% - 16px);padding:8px 10px;font-size:15px}
+body.touch #map{width:120px;height:120px;inset:122px 8px auto auto}
+@media(max-width:1000px){body.flying:not(.touch) #map{bottom:92px}}
+@media(max-height:480px){body.touch #coach{top:62px;width:calc(50% - 146px);max-height:calc(100dvh - 206px);overflow:auto;font-size:14px;line-height:1.3}body.touch #keys{grid-template-columns:repeat(7,minmax(38px,46px))}}
+@media(max-width:480px){body.touch #map{top:auto;bottom:166px}header{padding:2px 4px}}
+@media(max-width:600px){#yokesBtn{display:none}header button{padding:0 9px}}
+@media(max-width:480px){header button{padding:0 5px;font-size:14px}h1{font-size:19px}}
+@media(max-height:480px){#map{width:120px;height:120px}}
+/* flap buttons: above the map, under the rpm box on small screens, above the touch controls */
+@media(max-width:1000px){body:not(.flying) #flapBar{bottom:auto;top:146px}body.flying #flapBar{bottom:304px}}
+@media(max-width:600px){body:not(.flying) #flapBar{top:138px;right:8px}}
+@media(max-height:480px){body.flying #flapBar{bottom:148px}}
+@media(max-width:1000px) and (max-height:480px){body:not(.flying) #flapBar{top:70px;right:112px}body.flying #flapBar{bottom:224px}}
+body.touch.flying #flapBar{right:auto;left:50%;transform:translateX(-50%);bottom:166px;padding:4px 6px 6px;width:224px}
+@media(max-width:480px){body.touch.flying #flapBar{left:8px;transform:none}}
+@media(max-height:480px){body.touch.flying #flapBar{bottom:62px;width:282px;display:grid;grid-template-columns:82px 1fr;align-items:center;padding:4px 6px}body.touch.flying #flapBar div{margin:0}body.touch.flying #flapNote{grid-column:1/-1}body.touch.flying #flapNow{font-size:18px}body.touch #map{right:72px}}
