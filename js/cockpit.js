@@ -65,8 +65,8 @@ let P = at(group(), 0, 0, PF); cab.add(P);           // panel-local: x right, y 
   board(1.205, 1.505, std(0x55585b, .75), .035); board(1.085, 1.203, std(0x4a4541, .78), .02);
   P.add(mesh(extrude(rrect(.292, .225, .012), .004, .0015).translate(-.249, 1.375, -.0045), std(0x3a3d40, .8)));
   // glareshield with a rolled edge, eyebrow light strip
-  const gy = curve([[.262, 1.478], [.32, 1.505], [.40, 1.524], [.48, 1.53], [.525, 1.528]]);
-  const gs = new THREE.Mesh(surf((u, v) => { const a = clamp((v - .8) / .2) * PI, z = v < .8 ? lerp(.262, .515, v / .8) : .515 + .011 * sin(a), y = v < .8 ? gy(z) : 1.517 + .011 * cos(a); return [lerp(-1, 1, u) * min(.49, halfWidth(z, y) - .022), y, z - PF]; }, 24, 50, { flip: true }), M.blackMatte.clone());
+  const gy = curve([[.226, 1.440], [.27, 1.466], [.33, 1.488], [.40, 1.503], [.47, 1.511], [.525, 1.511]]);   // everywhere just under the windshield's lower frame, which covers its edge
+  const gs = new THREE.Mesh(surf((u, v) => { const a = clamp((v - .8) / .2) * PI, z = v < .8 ? lerp(.226, .515, v / .8) : .515 + .011 * sin(a), y = v < .8 ? gy(z) : 1.500 + .011 * cos(a); return [lerp(-1, 1, u) * lerp(halfWidth(z, y, .020), min(.49, halfWidth(z, y, .020)), smooth(.47, .50, z)), y, z - PF]; }, 24, 50, { flip: true }), M.blackMatte.clone());
   gs.material.side = THREE.DoubleSide; gs.receiveShadow = true; P.add(gs, mesh(rbox(.80, .24, .16, .02), M.blackMatte, 0, 1.30, -.11));
   for (let i = 0; i < 9; i++) P.add(mesh(rbox(.07, .003, .012, .001), M.black, -.40 + i * .1, gy(.41) + .001, -.06));     // defroster slots
 }

@@ -80,7 +80,7 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
 
   // ---- tail. Heights hang from the top of the body at the rudder hinge, so the tail follows the body's shape
   const Y0 = top(4.16), HC = Y0 + .97, YT = Y0 + 1.16;                     // hinge foot, foot of the balance horn, top
-  const finLE = curve([[top(3.5) - .05, 3.44], [Y0 + .10, 3.62], [HC, 4.445], [YT - .07, 4.53], [YT - .02, 4.585], [YT, 4.66]]), hz = y => 4.165 + (y - Y0) / .97 * .43, rTE = y => y < Y0 + .19 ? lerp(hz(y) + .05, 4.95, clamp((y - Y0 - .012) / .178)) : y < Y0 + .56 ? 4.95 : 4.922 + .012 * (y - Y0 - .56);
+  const finLE = y => { const k = clamp((y - YT + .06) / .06); return 4.445 + .989 * (min(y, YT - .06) - HC) + .058 * k + .03 * k * k * k; }, hz = y => 4.165 + (y - Y0) / .97 * .43, rTE = y => y < Y0 + .19 ? lerp(hz(y) + .05, 4.95, clamp((y - Y0 - .012) / .178)) : y < Y0 + .56 ? 4.95 : 4.922 + .012 * (y - Y0 - .56);
   const TH = y => lerp(.105, .062, clamp((y - Y0) / 1.16));                // thickness of the fin and rudder together
   const tailTex = right => canvas(1024, 1024, (c, W, Hh) => {
     const X = z => right ? W - (z - 3.4) / 1.6 * W : (z - 3.4) / 1.6 * W, Y = y => Hh - (y - Y0 + .1) / 1.35 * Hh; c.fillStyle = '#f5f5f2'; c.fillRect(0, 0, W, Hh);
@@ -89,16 +89,11 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
     c.save(); c.translate(X(4.27), Y(Y0 + .66)); c.rotate(right ? .80 : -.80); c.fillStyle = '#7d838a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 700 92px Arial,sans-serif'; c.fillText('AT-3', 0, 0); c.font = '400 38px Arial,sans-serif'; c.fillText('R100', right ? -158 : 158, 4); c.restore();
   });
   const fmat = [false, true].map(r => gloss({ map: tailTex(r), side: THREE.DoubleSide }));
-  // part of the fin section between two edges, closed underneath and on top; round = blunt front edge behind a gap
-  function slab(y0, y1, za, zb, round, ny) {
-    const g = group(), pt = (y, k, sg) => { const L = finLE(y), C = rTE(y) - L, z = lerp(za(y), zb(y), k), c = clamp((z - L) / C); return [sg * max(naca(c, 1) * TH(y), .0016) * (round ? sqrt(clamp(k / .06)) : 1), y, z]; };
-    for (const i of [0, 1]) { const uvf = (x, y, z) => { const u = (z - 3.4) / 1.6; return [i ? 1 - u : u, (y - Y0 + .1) / 1.35]; }; g.add(mesh(surf((u, v) => pt(lerp(y0, y1, u), v * v, i ? 1 : -1), ny, 26, { flip: !i, uvf }), fmat[i])); }
-    for (const y of [y0, y1]) g.add(mesh(surf((u, v) => pt(y, u, lerp(-1, 1, v)), 20, 2), white2)); return g;
-  }
-  air.add(slab(top(3.5) - .05, HC, finLE, y => max(finLE(y) + .02, hz(max(y, Y0)) - .008), false, 40));
-  const R = group(slab(Y0 + .012, Y0 + .19, hz, rTE, true, 14), slab(Y0 + .19, Y0 + .56, hz, () => 4.95, true, 8), slab(Y0 + .5601, HC + .001, hz, rTE, true, 10), slab(HC + .001, HC + .008, hz, rTE, true, 1), slab(HC + .008, YT, finLE, rTE, false, 24), mesh(cyl(.022, .012), M.black, 0, YT - .008, 4.66));
+  const T = (y, z) => { const L = finLE(y); return max(.0008, naca(clamp((z - L) / (max(rTE(y), 4.92) - L)), 1) * TH(y)); }, uvT = (x, y, z, s) => { const u = (z - 3.4) / 1.6; return [s > 0 ? 1 - u : u, (y - Y0 + .1) / 1.35]; };
+  const slab = (y0, y1, za, zb, o) => tailPiece(T, y0, y1, za, zb, fmat, uvT, o);   // js/airframe.js
+  air.add(slab(top(3.6) - .08, HC - .003, finLE, y => max(finLE(y) + .02, hz(max(y, Y0)) - .003), { le: true, ny: 40 }));
+  const R = group(slab(Y0 + .012, Y0 + .19, hz, rTE, { nose: true, ny: 14 }), slab(Y0 + .19, Y0 + .56, hz, () => 4.95, { nose: true }), slab(Y0 + .5601, HC - .003, hz, rTE, { nose: true }), slab(HC - .003, HC + .003, hz, rTE, { ny: 1 }), slab(HC + .003, YT, finLE, rTE, { le: true }), mesh(cyl(.022, .012), M.black, 0, YT - .008, 4.66));
   lamp('bcn', R, lathe([[.021, 0], [.025, .02], [.025, .05], [.018, .07], [0, .076]]), 0, YT - .004, 4.66, 0xff1a10, 6, 1.3);
-  for (const d of [.10, .46, .84]) { const y = Y0 + d, z = hz(y) - .004, L = finLE(y), w = naca((z - L) / (rTE(y) - L), 1) * TH(y); air.add(rod([-w, y, z], [w, y, z], .010, M.steel)); }   // hinge pins across the gap
   const rudder = hinge(R, [0, Y0, 4.165], [0, .97, .43]); air.add(rudder);
   for (const s of [-1, 1]) air.add(rod([s * .018, HC - .01, 4.56], [s * .19, HC - .005, 5.06], .0028, M.black, .0018));      // VOR aerial
   // all-moving tailplane: straight, with the same flat-cut tips and a full-width anti-servo tab

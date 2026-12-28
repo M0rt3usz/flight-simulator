@@ -1,4 +1,4 @@
-// Paste into the page console: lights by day and night, the gamepad's Start button, walking, sharpness on a slow computer, the edge of the map, surface pictures and reflections. Answers ok or FAIL.
+// Paste into the page console: lights by day and night, the gamepad's Start button, walking, sharpness on a slow computer, the edge of the map, surface pictures, reflections and what the mouse wheel turns. Answers ok or FAIL.
 (async () => {
   const W = ms => new Promise(r => setTimeout(r, ms)), bad = [], check = (ok, what) => { if (!ok) bad.push(what); }, dlg = document.querySelector('#fdlg');
   const lights = () => LAMPS.map(k => S[k]).join(''), wasNight = night, fly = async f => { if (!dlg.open) FlightUI.menu(); document.querySelector(`[data-f=${f}]`).click(); await W(200); FlightUI.paused = true; };
@@ -16,5 +16,7 @@
   check(World.height(15000, 0) == -9 && World.surface(World.riverX(15000), 15000) == 'grass' && World.height(0, 0) == 0, 'ground past the map');
   check(renderer.info.programs.every(p => !p.diagnostics), 'a shader does not compile'); check(M.vinyl.map.image.width > 1 && M.carpet.normalMap.image.width > 1, 'surface pictures missing');
   const seen = (x, y, z) => { camW.set(x, y, z); Mirror.draw(false); const { apron, lake } = World.mirror; return apron.value + ' ' + lake.value; }, rich = Fx.rich; Fx.rich = true; const ponds = [seen(0, 2, 9), seen(World.riverX(900), 20, 900), seen(3000, 900, 0)].join(); Fx.rich = false; check(ponds == '1 0,0 1,0 0' && seen(0, 2, 9) == '0 0', 'reflections: ' + ponds); Fx.rich = rich;
+  const turned = CONTROLS.filter(c => has(c) && c.type != 'gauge').filter(c => { const v = S[c.id]; hover(c.id); for (const d of [100, -100, -100]) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: d, cancelable: true })); const m = S[c.id] != v; S[c.id] = v; return m; }).map(c => c.id); hover(null);
+  check(turned.includes('ckhz1') && turned.includes('sq0') && turned.every(i => /hz\d$|^vol|^adf|^xpdr$|^sq/.test(i)), 'the wheel turns ' + turned);
   setNight(wasNight); start('explore'); return [bad.length ? 'FAIL: ' + bad.join('; ') : 'ok', Plane.now.id].join('\n');
 })()

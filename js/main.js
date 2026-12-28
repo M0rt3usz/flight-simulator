@@ -177,7 +177,8 @@ cv.addEventListener('pointerleave', () => { if (!drag) { lastMove = null; hover(
 let wheelAcc = 0;
 cv.addEventListener('wheel', e => {
   e.preventDefault(); if (FlightUI.wheel(e.deltaY)) return; const c = CTL[hot];
-  if (c && c.type != 'gauge' && c.type != 'push') { wheelAcc += e.deltaY; if (abs(wheelAcc) > 40) { act(hot, wheelAcc < 0 ? 1 : -1); wheelAcc = 0; } } else zoom(1 + clamp(e.deltaY, -120, 120) * .001);
+  if (c && /^(vol|[cn][mk]hz)\d$|^adf|^xpdr$|^sq\d$/.test(hot)) {   // only radio and transponder knobs turn with the wheel, everything else is clicked
+    wheelAcc += e.deltaY; if (abs(wheelAcc) > 40) { act(hot, wheelAcc < 0 ? 1 : -1); wheelAcc = 0; } } else zoom(1 + clamp(e.deltaY, -120, 120) * .001);
 }, { passive: false });
 
 // ---- sound: small synth, off until asked for

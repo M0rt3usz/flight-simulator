@@ -1,8 +1,8 @@
 // Exterior: fuselage, wings, tail, gear, propeller, engine, lights.
 let air = new THREE.Group();
-const cTop = curve([[-.86, 1.33], [-.66, 1.385], [-.3, 1.42], [0, 1.445], [.2, 1.462], [.3, 1.55], [.62, 1.965], [.695, 2.03], [.8, 2.085], [.95, 2.125], [1.2, 2.145], [1.6, 2.13], [1.9, 2.102], [1.99, 2.088], [2.05, 2.066], [2.2, 1.972], [2.4, 1.842], [2.6, 1.722], [2.72, 1.668], [2.86, 1.640], [3.15, 1.618], [4.4, 1.53], [5.8, 1.42]]);
+const cTop = curve([[-.86, 1.33], [-.66, 1.385], [-.3, 1.42], [0, 1.445], [.2, 1.462], [.3, 1.55], [.62, 1.965], [.695, 2.03], [.8, 2.085], [.95, 2.125], [1.2, 2.145], [1.6, 2.13], [1.9, 2.095], [1.99, 2.076], [2.05, 2.058], [2.2, 1.972], [2.4, 1.842], [2.6, 1.722], [2.72, 1.668], [2.86, 1.640], [3.15, 1.618], [4.4, 1.53], [5.8, 1.42]]);
 const cBot = curve([[-.86, .94], [-.66, .85], [-.3, .765], [0, .70], [.5, .62], [1.4, .61], [2.3, .71], [3.2, .87], [5.8, 1.19]]);
-const cWid = curve([[-.86, .30], [-.66, .39], [-.3, .445], [0, .48], [.3, .505], [.9, .53], [1.5, .53], [2.3, .455], [3.2, .325], [4.5, .185], [5.8, .035]]);
+const cWid = curve([[-.86, .30], [-.66, .39], [-.3, .445], [0, .48], [.3, .505], [.9, .53], [1.5, .53], [2.3, .455], [3.2, .325], [4.5, .185], [5.36, .07], [5.8, .035]]);
 const cMid = curve([[-.8, 1.16], [1.5, 1.16], [3, 1.22], [5.8, 1.31]]);
 const cExp = curve([[-.86, 2.6], [-.5, 3.2], [.2, 4], [.9, 5.5], [1.6, 5.5], [2.6, 3.4], [3.4, 2.6], [5.8, 2.1]]);
 const tumble = (z, y) => 1 - .1 * smooth(-.05, .3, z) * (1 - smooth(2.2, 3, z)) * pow(clamp((y - 1.42) / .7), 1.3);
@@ -68,12 +68,12 @@ const uvSide = right => (x, y, z) => { const u = (z - PZ) / PW; return [right ? 
 const MZ = -.2, MW = 3.4, MY = .5, MH = 1.8;
 const uvMask = (x, y, z) => [(z - MZ) / MW, (y - MY) / MH];
 const OPEN = {
-  shield: [[.232, 2.6], [.232, 1.46], [.33, 1.50], [.457, 1.518], [.695, 1.96], [.695, 2.6]],   // the sill is level with the glareshield, so nobody looks in under it
+  shield: [[.232, 2.6], [.232, 1.452], [.33, 1.50], [.457, 1.518], [.695, 1.96], [.695, 2.6]],   // the sill is level with the glareshield, so nobody looks in under it
   door: [[.47, .80], [.47, 1.45], [.755, 1.935], [1.45, 1.935], [1.51, 1.45], [1.45, .80]],
   doorWin: [[.565, 1.47], [.80, 1.875], [1.385, 1.875], [1.435, 1.47]],
-  rear: [[2.03, 2.6], [2.03, 1.925], [1.73, 1.925], [1.92, 1.505], [2.74, 1.585], [2.74, 2.6]],   // one piece of glass from side to side, forward under the wing and down to the tail
+  rear: [[2.03, 2.6], [2.03, 2.01], [2.25, 1.915], [1.73, 1.915], [1.92, 1.505], [2.45, 1.53], [2.76, 1.60], [2.76, 2.6]],   // one piece of glass from side to side, forward under the wing, rounded towards the tail. The tongue at 2.25 carries the wing's rear fairing
 };
-const RAD = { shield: .035, door: .05, doorWin: .05, rear: .045 };
+const RAD = { shield: .02, door: .05, doorWin: .05, rear: .045 };
 function mask(add, cut = []) {
   return canvas(2048, 1084, (c, W, H) => {
     const k = W / MW, fill = (name, col) => {
@@ -98,6 +98,7 @@ const gSkin = gVinyl.clone(); gSkin.repeat.set(7 / .06, 1.65 / .06); gSkin.needs
 const inMat = (color, alpha, o = {}) => std(color, .9, 0, { alphaMap: alpha, alphaTest: .5, bumpMap: gSkin, bumpScale: .8, ...o });
 const glassMat = alpha => new THREE.MeshPhysicalMaterial({ color: 0xdfeef0, alphaMap: alpha, alphaTest: .05, transparent: true, opacity: .2, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
 
+const TAIL = 5.36;   // the body ends just ahead of the rudder
 const doors = {}, cowlTop = new THREE.Group();
 function outline(name, inset = 0) {                        // the opening's edge in (z, y), corners rounded like the mask
   const c = new THREE.Path(), pts = OPEN[name], R = RAD[name];
@@ -124,7 +125,7 @@ function seal(name, side, r, mat, off = 0) {               // rubber or trim bea
 }
 const angAt = (z, y, off = 0) => { let lo = 0, hi = PI / 2; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; section(z, m, off)[1] < y ? lo = m : hi = m; } return lo; };
 function wrapRim(name, off = 0) {                          // the closed edge of an opening that wraps over the top, left to right
-  const pts = OPEN[name], z0 = pts[0][0], z1 = pts.at(-1)[0], lim = z => max(section(z, .95, off)[1], (z < (z0 + z1) / 2 ? pts[1][1] : pts.at(-2)[1]) + RAD[name] + .003);
+  const pts = OPEN[name], z0 = pts[0][0], z1 = pts.at(-1)[0], lim = z => min(cTop(z) - off - .004, max(section(z, .95, off)[1], (z < (z0 + z1) / 2 ? pts[1][1] : pts.at(-2)[1]) + RAD[name] + .003));
   let half = outline(name).filter(p => p.y < (min(abs(p.x - z0), abs(p.x - z1)) < 1e-4 ? lim(p.x) : cTop(p.x) - off)).map(p => [halfWidth(p.x, p.y, off), p.y, p.x]);
   if (half[0][2] > half[half.length - 1][2]) half.reverse();
   const crest = z => { const y = lim(z), a0 = angAt(z, y, off), out = []; for (let i = 1; i <= 24; i++) out.push(section(z, lerp(a0, PI / 2, i / 24), off)); return out; };
@@ -136,7 +137,7 @@ const wrapSeal = (name, r, mat, off) => mesh(tube(wrapRim(name, off), r, 480, tr
 
 for (const s of [-1, 1]) {
   const H = PI / 2;
-  air.add(hull(s, 0, 5.8, -H, H, 260, 72, skinMat(s, mSkin)));
+  air.add(hull(s, 0, TAIL, -H, H, 260, 72, skinMat(s, mSkin)));
   air.add(hull(s, .03, 2.96, -H, H, 130, 60, inMat(0xcfc4ac, mSkin), .022, true));
   air.add(hull(s, .2, 2.92, -.2, H, 130, 50, glassMat(mGlass), .008));
   air.add(hull(s, -.66, -.004, -H, 0, 30, 30, skinMat(s, null, { side: THREE.DoubleSide })));
@@ -178,7 +179,8 @@ for (const s of [-1, 1]) {
 air.add(cowlTop);
 
 // windshield and rear window frames, A-posts
-air.add(wrapSeal('shield', .008, M.blackMatte), wrapSeal('rear', .008, M.blackMatte), wrapSeal('rear', .011, M.vinyl, .03), reveal(wrapRim('rear'), wrapRim('rear', .03), M.vinyl), wrapSeal('shield', .009, M.vinyl, .026), reveal(wrapRim('shield'), wrapRim('shield', .026), M.vinyl));
+const rearIn = wrapRim('rear').map(([x, y, z]) => { const l = hypot(x, y - 1.4); return [x - .03 * x / l, y - .03 * (y - 1.4) / l, z]; });   // the inner trim, 3 cm into the cabin
+air.add(wrapSeal('shield', .0105, M.blackMatte), wrapSeal('rear', .008, M.blackMatte), mesh(tube(rearIn, .011, 480, true, 8), M.vinyl), reveal(wrapRim('rear'), rearIn, M.vinyl), wrapSeal('shield', .009, M.vinyl, .026), reveal(wrapRim('shield'), wrapRim('shield', .026), M.vinyl));
 for (const s of [-1, 1]) {
   const post = []; for (let i = 0; i <= 14; i++) { const t = i / 14, z = lerp(.47, .70, t), y = lerp(1.525, 1.95, t); post.push([s * halfWidth(z, y), y, z]); }
   air.add(mesh(tube(post.map(p => [p[0] * .955, p[1], p[2] + .02]), .017, 30), M.vinyl));
@@ -233,11 +235,11 @@ propBlur.castShadow = false;
 const naca = (c, t) => 5 * t * (.2969 * sqrt(max(c, 0)) - .126 * c - .3516 * c * c + .2843 * c ** 3 - .1036 * c ** 4);
 const camb = (c, m) => m ? (c < .4 ? m / .16 * (.8 * c - c * c) : m / .36 * (.2 + .8 * c - c * c)) : 0;
 // st(s) -> { p:[x,y,z] leading edge, ch, t, m }; chord runs +Z, thickness along `up`
-function foil(st, c0, c1, mat, { up = [0, 1, 0], ns = 24, nc = 48, flip = false, uvf, tuck = 0 } = {}) {   // tuck: upper skin sits lower ahead of this chord point, to slide in under a lip
+function foil(st, c0, c1, mat, { up = [0, 1, 0], ns = 24, nc = 48, flip = false, uvf, tuck = 0, nose: nl = .05 } = {}) {   // tuck: upper skin sits lower ahead of this chord point, to slide in under a lip
   const pt = (s, c, sgn) => {
-    const q = st(s), nose = c0 > 0 ? sqrt(clamp((c - c0) / .05)) : 1, y = (camb(c, q.m) + sgn * max(naca(c, q.t), .0012) * nose) * q.ch;
+    const q = st(s), nose = c0 > 0 ? sqrt(clamp((c - c0) / nl)) : 1, y = (camb(c, q.m) + sgn * max(naca(c, q.t), .0012) * nose) * q.ch;
     if (tuck && sgn > 0) return [q.p[0], q.p[1] + y - .009 * (1 - smooth(tuck - .015, tuck, c)), q.p[2] + c * q.ch];
-    return [q.p[0] + up[0] * y, q.p[1] + up[1] * y, q.p[2] + c * q.ch];
+    return [q.p[0] + up[0] * y + (q.cut ?? 0) * (c - c0), q.p[1] + up[1] * y, q.p[2] + c * q.ch];   // cut: slanted inner edge
   };
   const skin = (s, v) => { const a = 2 * v - 1; return pt(s, c0 + (c1 - c0) * a * a, a < 0 ? 1 : -1); };
   const cap = (s) => (u, v) => { const c = c0 + (c1 - c0) * u, a = pt(s, c, 1), b = pt(s, c, -1); return a.map((p, i) => lerp(p, b[i], v)); };
@@ -304,14 +306,22 @@ for (const s of [-1, 1]) air.add(mesh(surf((u, v) => {
   const z = lerp(.69, 1.99, u), r = .024 * smooth(.66, .76, z) * (1 - smooth(1.8, 1.99, z)) + .001, y = wingY(0, z, -1) + .004, a = v * PI / 2;
   return [s * (halfWidth(z, y - r) - .002 + r * (1 - cos(a))), y - r * (1 - sin(a)), z];
 }, 90, 14, { flip: s < 0 }), M.white));
-{ // from the back edge of the wing's top down to the frame of the rear window
-  const a0 = angAt(2.026, 1.955), zb = .68 + .80 * 1.63;
-  air.add(mesh(surf((u, v) => { const x = lerp(-.462, .462, u), a = lerp(PI - a0, a0, u), q = section(2.026, min(a, PI - a)), p = [q[0] * (a > PI / 2 ? -1 : 1), q[1] + .002, 2.026], t = [x, wingY(abs(x), zb, 1), zb]; return t.map((c, i) => lerp(c, p[i], i == 1 ? v * v * (3 - 2 * v) : v)); }, 60, 10, { flip: true }), M.white));
+{ // the roof behind the wing: it runs down to the front frame of the rear window and, on both sides, flares out into the wing's trailing edge, so no notch is left between wing and body
+  const rim2 = wrapRim('rear', -.002), tip = rim2.findIndex((p, i) => p[2] > 2.1 && rim2[i + 1][2] < p[2] - 1e-5), front = new THREE.CatmullRomCurve3(rim2.slice(0, tip + 1).map(p => V(...p))), end = front.getPoint(1);
+  const zb = .68 + .70 * 1.63, XF = .56, UF = .72, herm = (a, ta, b, tb, t) => { const q = t * t, c = q * t; return (2 * c - 3 * q + 1) * a + (c - 2 * q + t) * ta + (3 * q - 2 * c) * b + (c - q) * tb; };
+  const under = (u, v) => { const zA = lerp(1.72, 2.31, u), zB = lerp(1.72, end.z, u), k = smooth(0, .35, u), y0 = lerp(wingY(0, zB, -1) - .02, lerp(1.930, end.y, smooth(.6, 1, u)), k), x0 = halfWidth(zB, y0) - .001, y1 = wingY(XF, zA, -1);
+    return [herm(x0, .7 * (XF - x0), XF, 1.2 * (XF - x0), v), herm(y0, 1.3 * (y1 - y0), y1, 0, v), lerp(zB, zA, v)]; };
+  const edge = u => u < UF ? front.getPoint(u / UF).toArray() : under(1, (u - UF) / (1 - UF));
+  const roofAt = (x, z) => { let lo = 0, hi = PI / 2; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; section(z, m, -.002)[0] > x ? lo = m : hi = m; } return section(z, lo, -.002)[1]; };   // the body's own skin below, never let it through
+  const over = (u, v) => {   // lines fan out from the wing towards the window's corner, so the skin slopes down to it instead of dropping
+    const E = edge(u), x = XF * lerp(sin(u * PI / 2), 1, u ** 3), D = E[2] - zb, y0 = wingY(x, zb, 1), s0 = (y0 - wingY(x, zb - .02, 1)) / .02, dy = lerp(-.42 * D, E[1] - y0, smooth(.1, .8, u)), z = lerp(zb, E[2], v), X = herm(x, 0, E[0], E[0] - x, v);
+    return [X, max(herm(y0, s0 * D, E[1], dy, v), roofAt(X, z)), z]; };
+  for (const s of [-1, 1]) { const side = f => (u, v) => { const p = f(u, v); return [s * p[0], p[1], p[2]]; }, m = M.white.clone(); m.side = THREE.DoubleSide; air.add(mesh(surf(side(over), 90, 20, { flip: s > 0 }), m), mesh(surf(side(under), 40, 20, { flip: s < 0 }), m)); }
 }
 for (const s of [-1, 1]) {
   const w = group(), side = s < 0 ? 'L' : 'R'; w.scale.x = s; air.add(w); wings[side] = w;
   const o = { uvf: uvWing };
-  w.add(foil(span(0, .575), 0, .80, wingMat, { ...o, nc: 64 }), foil(span(.575, 4.85), 0, .74, wingMat, { ...o, ns: 60, nc: 64 }), foil(span(.462, .575), .74, 1, wingMat, o), foil(span(4.71, 4.85), .74, 1, wingMat, o));
+  w.add(foil(span(0, .575), 0, .70, wingMat, { ...o, nc: 64 }), foil(span(.575, 4.85), 0, .74, wingMat, { ...o, ns: 60, nc: 64 }), foil(span(.555, .575), .70, 1, wingMat, { ...o, ns: 2 }), foil(span(4.71, 4.85), .74, 1, wingMat, o));
   const hingeOf = (a, b, c, dy) => { const p = wingAt(a), q = wingAt(b), P = [p.p[0], p.p[1] + dy, p.p[2] + c * p.ch], Q = [q.p[0], q.p[1] + dy, q.p[2] + c * q.ch]; return [P, Q.map((v, i) => v - P[i])]; };
   const { fixed, f: flap } = slotFlap(.585, 2.535, wingAt, wingMat, beaded(wingTex, 70), { ...o, lip: .84, aft: .085, down: .038, full: 30, arms: [.82, 1.62, 2.35] });
   const ail = hinge(foil(span(2.56, 4.70), .745, 1, beaded(wingTex, 70), { ...o, ns: 80 }), ...hingeOf(2.56, 4.70, .775, .01));
@@ -355,29 +365,47 @@ const tailTex = canvas(1024, 1024, (c, W, H) => {
   for (const y of [1.6, 1.8, 2, 2.2, 2.4]) for (let z = 4.9; z < 6; z += .03) { c.beginPath(); c.arc(X(z), Y(y), 1.8, 0, 7); c.fill(); }
 });
 const tailMat = new THREE.MeshPhysicalMaterial({ map: tailTex, roughness: .32, clearcoat: .7 }), uvTail = (x, y, z) => [(z - 4.2) / 2.2, (y - 1) / 1.7];
-const finLE = curve([[1.38, 4.0], [1.50, 4.45], [1.62, 4.93], [1.9, 5.16], [2.5, 5.62], [2.56, 5.74]]), hingeZ = y => lerp(5.79, 6.03, (y - 1.12) / 1.44), rudTE = curve([[1.12, 6.08], [1.3, 6.14], [2.4, 6.25], [2.56, 6.24]]);
-const FO = { up: [1, 0, 0], flip: true, uvf: uvTail, ns: 40 };
-air.add(foil(s => { const y = lerp(1.38, 2.56, s), l = finLE(y), c = hingeZ(y) - l; return { p: [0, y, l], ch: c / .62, t: .085 * min(1, .75 / c), m: 0 }; }, 0, .61, tailMat, FO));
-const rudder = hinge(foil(s => { const y = lerp(1.12, 2.56, s), h = hingeZ(y), ch = (rudTE(y) - h) / .38; return { p: [0, y, h - .62 * ch], ch, t: .075, m: 0 }; }, .625, 1, beaded(tailTex, 1), FO), [0, 1.12, 5.80], [0, 1.44, .24]);
-air.add(rudder);
-lamp('bcn', air, lathe([[.032, 0], [.03, .03], [.018, .05], [0, .055]]), 0, 2.565, 5.88, 0xff1a10, 6, 1.3); air.add(mesh(cyl(.034, .014), M.alu, 0, 2.562, 5.88));
-lamp('nav', rudder, ball(.02), 0, .45, .365, 0xffffff, 1, .35);
-const stabAt = x => ({ p: [x, 1.385, lerp(5.02, 5.23, x / 1.52)], ch: lerp(.96, .64, x / 1.52), t: .085, m: 0 }), stSpan = (a, b) => s => stabAt(lerp(a, b, s));
+// Swept fin and rudder. The rudder's balance horn steps forward over the hinge line near the top, with an open slot between it and the fin
+const finLE = curve([[1.38, 4.0], [1.50, 4.45], [1.60, 4.88], [1.67, 5.02], [1.9, 5.214], [2.2, 5.467], [2.5, 5.721], [2.565, 5.79]]), hingeZ = y => 5.42 + .54 * (y - 1.385);
+const HORN = [2.231, 2.33, 2.56], hornZ = y => y < HORN[1] ? lerp(hingeZ(HORN[0]), 5.739, (y - HORN[0]) / (HORN[1] - HORN[0])) : lerp(5.739, 5.85, (y - HORN[1]) / (HORN[2] - HORN[1]));
+const rudTE = y => y < 1.215 ? lerp(5.40, 5.837, clamp((y - 1.13) / .085)) : y < 1.424 ? 5.837 : 5.837 + .389 * (y - 1.424);
+const finT = (y, z) => { const l = finLE(max(1.38, y)); return max(.001, naca(clamp((z - l) / (max(5.837, rudTE(y)) - l)), 1) * lerp(.082, .05, clamp((y - 1.1) / 1.46))); };   // half the thickness of fin and rudder together
+// One piece of a fin or rudder between two edges z(y), closed all round. nose: a dark half-round that turns inside the neighbour's skin, so the hinge line stays a thin even gap
+function tailPiece(T, y0, y1, za, zb, mats, uvf, { nose = false, ny = 24, le = false } = {}) {
+  const g = group(), end = mats[0].clone(), pt = (y, k, x) => { const z = lerp(za(y), zb(y), k); return [x * T(y, z), y, z]; }; end.side = THREE.DoubleSide;
+  for (const s of [-1, 1]) g.add(mesh(surf((u, v) => pt(lerp(y0, y1, u), le ? v * v : v, s), ny, 26, { flip: s < 0, uvf: uvf && ((x, y, z) => uvf(x, y, z, s)) }), mats[s < 0 ? 0 : 1]));
+  for (const y of [y0, y1]) g.add(mesh(surf((u, v) => pt(y, u, lerp(-1, 1, v)), 20, 2, { uvf: uvf && ((x, y, z) => uvf(x, y, z, 1)) }), end));
+  g.add(mesh(surf((u, v) => pt(lerp(y0, y1, u), 1, lerp(-1, 1, v)), ny, 2, { uvf: uvf && ((x, y, z) => uvf(x, y, z, 1)) }), end));
+  if (nose) g.add(mesh(surf((u, v) => { const y = lerp(y0, y1, u), z = za(y), r = max(.001, T(y, z) - .0015), a = v * PI; return [r * cos(a), y, z - r * sin(a)]; }, ny, 14), gapMat));
+  else if (!le) g.add(mesh(surf((u, v) => pt(lerp(y0, y1, u), 0, lerp(-1, 1, v)), ny, 2, { uvf: uvf && ((x, y, z) => uvf(x, y, z, 1)) }), end));
+  return g;
+}
+const gapMat = std(0x1c1d1f, .9, 0, { side: THREE.DoubleSide }), tm = [tailMat, tailMat];
+air.add(tailPiece(finT, 1.36, HORN[0], finLE, y => hingeZ(y) - .005, tm, uvTail, { le: true, ny: 40 }), tailPiece(finT, HORN[0], HORN[1], finLE, y => hornZ(y) - .014, tm, uvTail, { le: true, ny: 6 }), tailPiece(finT, HORN[1], 2.565, finLE, y => hornZ(y) - .014, tm, uvTail, { le: true, ny: 12 }));
+const RO = [0, 1.13, hingeZ(1.13)], rudder = hinge(group(tailPiece(finT, 1.13, 1.215, () => TAIL + .014, rudTE, tm, uvTail, { ny: 8 }), tailPiece(finT, 1.215, 1.36, () => TAIL + .014, rudTE, tm, uvTail, { ny: 8 }),
+  tailPiece(finT, 1.36, 1.424, hingeZ, rudTE, tm, uvTail, { nose: true, ny: 4 }), tailPiece(finT, 1.424, HORN[0], hingeZ, rudTE, tm, uvTail, { nose: true }), tailPiece(finT, HORN[0], HORN[1], hornZ, rudTE, tm, uvTail, { ny: 6 }), tailPiece(finT, HORN[1], HORN[2], hornZ, rudTE, tm, uvTail, { ny: 12 })), RO, [0, 1, .54]);
+air.add(rudder, mesh(surf((u, v) => { const a = (v - .5) * 2 * PI, b = abs(a) > PI / 2 ? sign(a) * (PI - abs(a)) : a, q = section(TAIL, b); return [(abs(a) > PI / 2 ? -1 : 1) * q[0] * u, lerp(1.30, q[1], u), TAIL]; }, 2, 64), gapMat));   // the body's open end
+for (const y of [1.50, 1.86, 2.17]) { const z = hingeZ(y), t = finT(y, z); air.add(mesh(rbox(2 * t + .008, .05, .016, .003), gapMat, 0, y, z - .003, .495), mesh(cylX(.007, 2 * t + .016), M.steel, 0, y, z)); }   // hinge brackets
+lamp('bcn', air, lathe([[.032, 0], [.03, .03], [.018, .05], [0, .055]]), 0, 2.575, 5.812, 0xff1a10, 6, 1.3); air.add(mesh(cyl(.034, .014), M.alu, 0, 2.570, 5.812));
+lamp('nav', rudder, ball(.017).scale(.8, .8, 1.5), 0, 2.535 - RO[1], rudTE(2.535) - RO[2] + .006, 0xffffff, 1, .35);
+const stabAt = x => ({ p: [x, 1.385, lerp(4.81, 5.02, x / 1.52)], ch: lerp(.96, .64, x / 1.52), t: .085, m: 0 }), stSpan = (a, b) => s => stabAt(lerp(a, b, s));
 const elevators = [], tabs = [];
 for (const s of [-1, 1]) {
   const t = group(); t.scale.x = s; air.add(t);
-  t.add(foil(stSpan(0, 1.5), 0, .585, M.white, { ns: 20 }));
-  const h0 = stabAt(.09), h1 = stabAt(1.5), O = [.09, 1.385, h0.p[2] + .61 * h0.ch], AX = [1.41, 0, h1.p[2] + .61 * h1.ch - O[2]];
-  const inner = group(foil(stSpan(.09, 1.5), .59, 1, beaded(null, 1), { ns: 40 }));
+  const HX = 1.38, tipAt = u => { const q = stabAt(1.5), k = sqrt(max(.05, 1 - (u * .96) ** 2)); return { p: [1.5 + .045 * u, 1.385, q.p[2] + (1 - k) * .4 * q.ch], ch: q.ch * k, t: .085, m: 0 }; };   // outboard of HX the elevator's horn reaches forward
+  t.add(foil(stSpan(0, HX), 0, .585, M.white, { ns: 20 }), foil(stSpan(HX, 1.5), 0, .40, M.white, { ns: 4 }), foil(tipAt, 0, .40, M.white, { ns: 10 }));
+  const h0 = stabAt(.045), h1 = stabAt(1.5), O = [.045, 1.385, h0.p[2] + .61 * h0.ch], AX = [1.455, 0, h1.p[2] + .61 * h1.ch - O[2]];
+  const inner = group(foil(s2 => ({ ...stabAt(lerp(.045, 1.5, s2)), cut: .42 * (1 - s2) }), .59, 1, beaded(null, 1), { ns: 40, nose: .022 }), foil(stSpan(HX + .008, 1.5), .42, .592, M.white, { ns: 4 }), foil(tipAt, .42, 1, M.white, { ns: 10 }));
   inner.children[0].children[0].material.bumpMap.repeat.set(24, 1);
   if (s > 0) { // trim tab with its pushrod, right side only
     const p0 = stabAt(.28), to = [.28, 1.385, p0.p[2] + .9 * p0.ch], tb = hinge(foil(s2 => { const q = stabAt(lerp(.28, .9, s2)); return { ...q, t: .1 }; }, .895, 1.004, M.white, { ns: 8 }), to, [1, 0, -.05]);
-    inner.add(tb, rod([.5, 1.40, 5.72], [.5, 1.40, 5.90], .004, M.steel)); tabs.push(tb);
+    inner.add(tb, rod([.5, 1.40, 5.51], [.5, 1.40, 5.69], .004, M.steel)); tabs.push(tb);
   }
   const e = hinge(inner, O, AX); t.add(e); elevators.push(e);
-  t.add(foil(u => { const q = stabAt(1.5), k = sqrt(max(.05, 1 - (u * .96) ** 2)); return { p: [1.5 + .045 * u, 1.385, q.p[2] + (1 - k) * .4 * q.ch], ch: q.ch * .585 * k, t: .1, m: 0 }; }, 0, 1, M.white, { ns: 10 }));
+  const hz = x => { const q = stabAt(x); return q.p[2] + .588 * q.ch; }; t.add(rod([.02, 1.385, hz(.02)], [HX, 1.385, hz(HX)], .012, gapMat));                                        // dark hinge line, torque tube at the root
+  for (const x of [.36, .84, 1.30]) t.add(mesh(rbox(.010, .024, .085, .003), M.alu, x, 1.385 - naca(.588, .085) * stabAt(x).ch - .006, hz(x)), mesh(cylX(.005, .024), M.steel, x, 1.385 - naca(.588, .085) * stabAt(x).ch - .010, hz(x) + .012));   // hinge brackets
 }
-air.add(mesh(ring(.022, .005, 20), M.steel, 0, 1.147, 5.62, 0, PI / 2), mesh(ball(.05).scale(.6, 1, 1.4), M.white, 0, 1.225, 5.76));
+air.add(mesh(ring(.022, .005, 20), M.steel, 0, cBot(5.22) - .016, 5.22, 0, PI / 2));
 
 // ---- landing gear
 const wheels = [];
@@ -453,5 +481,5 @@ for (const [id, x] of [['taxi', -.085], ['land', .045]]) {
 }
 // belly and tailcone details
 air.add(mesh(rbox(.02, .08, .07, .008), M.white, .1, .595, 1.7), rod([-.15, .62, 1.0], [-.15, .50, 1.05], .003, M.steel), mesh(ball(.012), M.steel, -.15, .50, 1.05));
-air.add(rod([0, 2.05, 5.80], [-.42, 2.10, 6.05], .004, M.black), rod([0, 2.05, 5.80], [.42, 2.10, 6.05], .004, M.black), rod([.05, 1.59, 3.3], [.07, 1.95, 3.45], .003, M.black));
-air.add(mesh(tube([[-.02, 2.12, 1.7], [0, 2.24, 3.8], [0, 2.44, 5.62]], .0015, 30), M.black));
+air.add(rod([0, 2.46, 5.74], [-.42, 2.43, 6.06], .004, M.black), rod([0, 2.46, 5.74], [.42, 2.43, 6.06], .004, M.black), rod([.05, 1.59, 3.3], [.07, 1.95, 3.45], .003, M.black));
+air.add(mesh(tube([[-.02, 2.12, 1.7], [0, 2.25, 3.8], [0, 2.46, 5.69]], .0015, 30), M.black));
