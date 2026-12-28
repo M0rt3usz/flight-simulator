@@ -9,12 +9,12 @@ cab.add(mesh(surf((u, v) => { const z = lerp(.04, 2.34, u); return [lerp(-1, 1, 
 const bulk = (z, off, mat) => mesh(surf((u, v) => { const a = (v - .5) * 2 * PI, q = section(z, abs(a) > PI / 2 ? sign(a) * (PI - abs(a)) : a, off); return [(abs(a) > PI / 2 ? -1 : 1) * q[0] * u, lerp(1.2, q[1], u), z]; }, 1, 96), mat);
 // rectangle of trim laid on the cabin wall between two heights
 const wall = (s, z0, z1, y0, y1, off, mat) => mesh(surf((u, v) => { const z = lerp(z0, z1, u), y = lerp(y0, y1, v); return [s * halfWidth(z, y, off), y, z]; }, 24, 10, { flip: s < 0 }), mat);
-const SHELF = 1.56, BZ = 2.33;
+const SHELF = 1.5, BZ = 2.33;
 { // firewall pad, baggage bulkhead up to the hat shelf, and the shelf under the rear window
   M.clothDark.side = M.vinyl.side = THREE.DoubleSide;
   cab.add(bulk(.035, .024, M.clothDark));
   cab.add(mesh(surf((u, v) => { const y = lerp(.745, SHELF, v); return [lerp(-1, 1, u) * (halfWidth(BZ, y) - .024), y, BZ]; }, 16, 24), M.vinyl));
-  cab.add(mesh(surf((u, v) => { const z = lerp(BZ - .01, 2.92, u); return [lerp(-1, 1, v) * max(.01, halfWidth(z, SHELF) - .02), SHELF, z]; }, 20, 4), M.carpet), mesh(surf((u, v) => { const z = lerp(.775, 2.535, u), y = lerp(1.9365, cTop(2.535) - .026, smooth(2.1, 2.535, z)); return [lerp(-1, 1, v) * (halfWidth(z, y) - .012), y, z]; }, 60, 4), M.headliner), bulk(2.93, .03, M.vinyl));
+  cab.add(mesh(surf((u, v) => { const z = lerp(BZ - .01, 2.92, u); return [lerp(-1, 1, v) * max(.01, halfWidth(z, SHELF) - .02), SHELF, z]; }, 20, 4), M.carpet), mesh(surf((u, v) => { const z = lerp(.775, 1.985, u), y = 1.9365; return [lerp(-1, 1, v) * (halfWidth(z, y) - .012), y, z]; }, 60, 4), M.headliner), mesh(surf((u, v) => { const a0 = angAt(1.985, 1.9365), a = lerp(a0, PI - a0, u), q = section(1.985, min(a, PI - a), .028); return [q[0] * (a > PI / 2 ? -1 : 1), lerp(1.9365, q[1], v), 1.985]; }, 40, 1), M.vinyl), bulk(2.93, .03, M.vinyl));
   cab.add(mesh(cylX(.009, 2 * halfWidth(BZ, SHELF) - .04, 16), M.vinyl, 0, SHELF, BZ - .008));
 }
 for (const s of [-1, 1]) {
@@ -29,7 +29,7 @@ for (let i = 0; i <= 6; i++) { const x = -.33 + i * .11; cab.add(mesh(tube([[x, 
 for (let i = 0; i <= 4; i++) { const y = .80 + i * .115, z = 2.25 + i * .017; cab.add(rod([-.335, y, z], [.335, y, z], .0025, M.bungee, .0025, 5)); }
 { // overhead speaker, fire extinguisher on its bracket
   const sp = at(group(mesh(cyl(.062, .006, 40), M.plastic)), 0, 1.933, 1.60); for (let r = 1; r < 5; r++) for (let i = 0; i < r * 6; i++) sp.add(mesh(cyl(.0032, .001, 8), M.black, cos(i / r * PI / 3) * r * .0115, -.0033, sin(i / r * PI / 3) * r * .0115)); cab.add(sp);
-  const ex = at(group(mesh(cyl(.036, .24, 32), M.redPlastic, 0, .13, 0), mesh(ball(.036), M.redPlastic, 0, .25, 0), mesh(cyl(.012, .03), M.brass, 0, .295, 0), mesh(rbox(.018, .012, .085, .004), M.black, 0, .318, .02), mesh(cylX(.012, .012), M.chrome, .02, .295, 0), mesh(cyl(.0385, .014, 32), M.steel, 0, .09, 0), mesh(cyl(.0385, .014, 32), M.steel, 0, .20, 0)), 0, .745, 1.66); cab.add(ex);
+  const ex = at(group(mesh(cyl(.036, .24, 32), M.redPlastic, 0, .13, 0), mesh(ball(.036), M.redPlastic, 0, .25, 0), mesh(cyl(.012, .03), M.brass, 0, .295, 0), mesh(rbox(.018, .012, .085, .004), M.black, 0, .318, .02), mesh(cylX(.012, .012), M.chrome, .02, .295, 0), mesh(cyl(.0385, .014, 32), M.steel, 0, .09, 0), mesh(cyl(.0385, .014, 32), M.steel, 0, .20, 0)), 0, .735, 1.66); cab.add(ex);
   const l = label('FIRE EXTINGUISHER\nHALON 1211', .011, { bg: '#f4f3ee', fg: '#8d1016' }); at(l, 0, .90, 1.6235, 0, PI); cab.add(l);
 }
 { const p = label('BAGGAGE 120 POUNDS MAXIMUM\nFORWARD OF LATCH. SEE WEIGHT AND BALANCE', .011, { fg: '#3b3428' }); at(p, 0, 1.42, BZ - .004, 0, PI); cab.add(p); }
@@ -42,12 +42,12 @@ for (const s of [-1, 1]) {
   for (const y of [.13, .205, .28, .355, .43]) back.add(mesh(rbox(.262, .003, .003, .001), M.clothDark, 0, y, -.0508));      // stitched channels
   for (const z of [-.11, -.05, .01, .07, .13]) seat.add(mesh(rbox(.262, .003, .003, .001), M.clothDark, 0, 1.0295 - z * .06, z, .06));
   back.add(mesh(tube(rrect(.407, .527, .072).getSpacedPoints(60).slice(0, -1).map(q => [q.x, q.y, 0]), .0042, 160, true, 6), pipe, 0, .28, 0), mesh(rbox(.30, .17, .012, .005, .02), M.vinyl, 0, .17, .057));   // welt and map pocket
-  for (const k of [-1, 1]) seat.add(mesh(cylX(.02, .012, 24), M.black, k * .205, 1.04, .205));
+  for (const k of [-1, 1]) seat.add(mesh(cylX(.02, .012, 24), M.black, k * .199, 1.04, .205));
   for (const k of [-1, 1]) {
     seat.add(rod([k * .11, .76, -.18], [k * .15, .93, -.15], .011, M.steel), rod([k * .11, .76, .2], [k * .15, .93, .17], .011, M.steel), rod([k * .11, .765, -.2], [k * .11, .765, .22], .011, M.steel));
     seat.add(strap([[k * .205, .93, .19], [k * .20, 1.0, .15], [k * .15, 1.043, .05], [k * .05, 1.046, -.03]], .042, [k * .3, 1, 0], M.belt));
   }
-  seat.add(mesh(rbox(.055, .02, .045, .005), M.chrome, .03, 1.05, -.045), rod([-.17, .90, -.24], [.17, .90, -.24], .007, M.chrome));
+  seat.add(mesh(rbox(.055, .02, .045, .005), M.chrome, .03, 1.05, -.045), mesh(tube([[-.17, .935, -.16], [-.17, .90, -.235], [-.15, .90, -.24], [.15, .90, -.24], [.17, .90, -.235], [.17, .935, -.16]], .007, 60), M.chrome));
   seat.add(back); cab.add(seat);
   cab.add(strap([[s * halfWidth(1.53, 1.89, .05), 1.89, 1.532], [s * halfWidth(1.53, 1.72, .062), 1.72, 1.53], [s * .385, 1.56, 1.475], [s * .33, 1.50, 1.36], [s * .27, 1.32, 1.30], [s * .16, 1.10, 1.24]], .042, [-s * .55, .35, -.75], M.belt), mesh(rbox(.03, .045, .03, .006), M.chrome, s * halfWidth(1.53, 1.90, .04), 1.90, 1.532));
   if (s > 0) { // a headset left on the right seat
@@ -66,7 +66,7 @@ let P = at(group(), 0, 0, PF); cab.add(P);           // panel-local: x right, y 
   P.add(mesh(extrude(rrect(.292, .225, .012), .004, .0015).translate(-.249, 1.375, -.0045), std(0x3a3d40, .8)));
   // glareshield with a rolled edge, eyebrow light strip
   const gy = curve([[.262, 1.478], [.32, 1.505], [.40, 1.524], [.48, 1.53], [.525, 1.528]]);
-  const gs = new THREE.Mesh(surf((u, v) => { const a = clamp((v - .8) / .2) * PI, z = v < .8 ? lerp(.262, .515, v / .8) : .515 + .011 * sin(a), y = v < .8 ? gy(z) : 1.517 + .011 * cos(a); return [lerp(-1, 1, u) * min(.478, halfWidth(z, y) - .022), y, z - PF]; }, 24, 50, { flip: true }), M.blackMatte.clone());
+  const gs = new THREE.Mesh(surf((u, v) => { const a = clamp((v - .8) / .2) * PI, z = v < .8 ? lerp(.262, .515, v / .8) : .515 + .011 * sin(a), y = v < .8 ? gy(z) : 1.517 + .011 * cos(a); return [lerp(-1, 1, u) * min(.49, halfWidth(z, y) - .022), y, z - PF]; }, 24, 50, { flip: true }), M.blackMatte.clone());
   gs.material.side = THREE.DoubleSide; gs.receiveShadow = true; P.add(gs, mesh(rbox(.80, .24, .16, .02), M.blackMatte, 0, 1.30, -.11));
   for (let i = 0; i < 9; i++) P.add(mesh(rbox(.07, .003, .012, .001), M.black, -.40 + i * .1, gy(.41) + .001, -.06));     // defroster slots
 }
@@ -382,7 +382,7 @@ pull('mixture', .108, LY, v => .06 * (1 - v), group(flutes(.0135, .016, M.redPla
   [['UP', 0], ['10', 10], ['20', 20], ['30', 30]].forEach(([s, d]) => txt(s, x - .0005, Y(d), .0055, .0055)); txt('WING FLAPS', x, 1.198, .0055, .0055);
 }
 pull('heat', .235, LY, v => .04 * v, group(mesh(cylZ(.010, .012, 24), M.black, 0, 0, .016)), 'CABIN HEAT\nPULL ON'); pull('air', .285, LY, v => .04 * v, group(mesh(cylZ(.010, .012, 24), M.black, 0, 0, .016)), 'CABIN AIR\nPULL ON');
-{ const k = at(group(mesh(cylZ(.0075, .008, 24), M.black, 0, 0, .008), mesh(cylZ(.0055, .001), M.ivory, 0, 0, .0125)), .335, LY, .004); P.add(mesh(ring(.0095, .002), M.chrome, .335, LY, .003), k); bind('lighter', k, v => { k.position.z = .006 - .005 * v; }); txt('LIGHTER', .335, LY - .021, .0055); }
+{ const k = at(group(mesh(cylZ(.0075, .014, 24), M.black, 0, 0, .005), mesh(cylZ(.0055, .001), M.ivory, 0, 0, .0125)), .335, LY, .004); P.add(mesh(ring(.0095, .002), M.chrome, .335, LY, .003), k); bind('lighter', k, v => { k.position.z = .006 - .005 * v; }); txt('LIGHTER', .335, LY - .021, .0055); }
 for (const [x, y] of [[.39, LY], [.42, LY]]) P.add(mesh(cylZ(.005, .004, 6), M.steel, x, y, .003), mesh(cylZ(.0032, .001), M.blackMatte, x, y, .0055)); txt('PHONE    MIC', .405, LY - .017, .005);
 { // parking brake tee under the panel
   const k = at(group(mesh(cylZ(.004, .09), M.chrome, 0, 0, -.03), mesh(rbox(.046, .012, .012, .004), M.black, 0, 0, .02)), -.40, 1.066, .01); P.add(k, mesh(rbox(.03, .025, .03, .004), M.darkSteel, -.40, 1.072, -.01)); bind('pbrk', k, v => { k.position.z = .012 + .045 * v; k.rotation.z = v * PI / 2 * .0; }); const t = label('PARKING BRAKE', .005); t.position.set(0, 0, .0265); k.add(t);
@@ -404,7 +404,7 @@ parts.pitch.objs = parts.roll.objs;
 
 // ---- pedals, pedestal, trim, fuel valve, microphone
 for (const s of [-1, 1]) for (const k of [-1, 1]) {
-  const p = at(group(rod([0, 0, 0], [0, .12, -.01], .009, M.steel), mesh(rbox(.075, .085, .012, .005), M.blackMatte, 0, .13, -.006, -.35)), s * .235 + k * .062, .755, .20);
+  const p = at(group(rod([0, -.012, 0], [0, .12, -.01], .009, M.steel), mesh(rbox(.075, .085, .012, .005), M.blackMatte, 0, .13, -.006, -.35)), s * .235 + k * .062, .755, .20);
   for (let i = -2; i <= 2; i++) p.add(mesh(rbox(.068, .005, .004, .001), M.alu, 0, .132 + i * .015, .003 - i * .0055, -.35)); cab.add(p); bind('rudder', p, v => { p.position.z = .20 + k * -v * .045; });
 }
 {
@@ -440,10 +440,11 @@ const dialCompass = (id, x, y, z, up) => {   // up = 1 hangs from a stalk, -1 st
   const pl = new THREE.PointLight(0xffdfb0, 0, 3, 1.4); pl.position.set(0, 1.86, 1.35); cab.add(pl); live.push(() => { const o = S.dome && bus('cbInst'); lens.emissiveIntensity = o ? 2.5 : 0; pl.intensity = o ? .8 : 0; });
   const flood = new THREE.PointLight(0xff5a3a, 0, 1.7, 1.2); flood.position.set(0, 1.6, 1.4); cab.add(flood); live.push(() => { flood.intensity = night && bus('cbInst') ? .4 * S.panelLt : 0; });
   for (const s of [-1, 1]) {
-    const v = at(group(mesh(rbox(.30, .008, .13, .003, .012), M.headliner, 0, 0, .065), mesh(cylX(.005, .31), M.chrome)), s * .24, 1.925, .79); cab.add(v); bind('visor' + (s < 0 ? 'L' : 'R'), v, k => { v.rotation.x = k * 2.05; });
-    const t = at(group(mesh(cylZ(.021, .07, 28), M.black, 0, 0, .02), mesh(ring(.021, .003, 28), M.chrome, 0, 0, .055), mesh(cylZ(.017, .002), M.blackMatte, 0, 0, .056)), s * .43, 1.875, .74); cab.add(t); bind('vent' + (s < 0 ? 'L' : 'R'), t, k => { t.position.z = .74 + .045 * k; });
+    const v = at(group(mesh(rbox(.265, .008, .13, .003, .012), M.headliner, 0, 0, .065), mesh(cylX(.005, .275), M.chrome)), s * .21, 1.931, .79); cab.add(v); bind('visor' + (s < 0 ? 'L' : 'R'), v, k => { v.rotation.x = k * 2.05; });
+    cab.add(mesh(rbox(.064, .056, .056, .012), M.vinyl, s * .388, 1.911, .772));   // the housing the vent tube slides in
+    const t = at(group(mesh(cylZ(.021, .07, 28), M.black, 0, 0, .02), mesh(ring(.021, .003, 28), M.chrome, 0, 0, .055), mesh(cylZ(.017, .002), M.blackMatte, 0, 0, .056)), s * .388, 1.908, .757); cab.add(t); bind('vent' + (s < 0 ? 'L' : 'R'), t, k => { t.position.z = .757 + .045 * k; });
   }
-  cab.add(mesh(rbox(.16, .045, .01, .004, .02), M.chrome, .0, 1.895, .70, .15));
+  cab.add(mesh(rbox(.16, .045, .01, .004, .02), M.chrome, .0, 1.895, .70, .15), rod([0, 1.90, .703], [0, 1.937, .79], .004, M.black));
 }
 air.add(cab);
 

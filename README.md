@@ -40,7 +40,7 @@ node test/flight.test.js
 node test/walk.test.js
 ```
 
-Paste `test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/ui.js` into the page's console, once for each airplane: they answer `ok`, `FAIL` or a list of what is bad. `test/fly.js` is an autopilot to fly with from the console.
+Paste `test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/ui.js` into the page's console, once for each airplane: they answer `ok`, `FAIL` or a list of what is bad. `test/loose.js` lists parts of the airplane that touch nothing (about half a minute). `test/fly.js` is an autopilot to fly with from the console.
 
 ## How it is put together
 
