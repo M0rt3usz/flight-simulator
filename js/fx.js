@@ -25,6 +25,7 @@ const Fx = (() => {
   // In the cockpit B's depth holds only the airplane, so behind that Z() looks up the world's own, which has another near and far.
   const Z = `uniform sampler2D dep,wdep;uniform vec4 pj,pw;
     float Z(vec2 u){float d=texture2D(dep,u).r;if(d<1.)return pj.w/(d*2.-1.+pj.z);d=texture2D(wdep,u).r;return d<1.?pw.w/(d*2.-1.+pw.z):6e4;}`, zs = () => ({ dep: null, wdep: null, pj: new THREE.Vector4(), pw: new THREE.Vector4() }), V4 = () => [new THREE.Vector4(), new THREE.Vector4()];
+  // It runs at half size on every second pixel exactly: a sample between two pixels rounds either way and leaves stripes.
   // The same pass lights the air: .b = sunlight on its way through both shadow maps, .a = the beams of the landing and taxi lights.
   const aoM = mat({ ...zs(), px: new THREE.Vector2(), sA: null, sB: null, mA: Light.sun.shadow.matrix, mB: Light.far.shadow.matrix, eye: new THREE.Matrix4(), sun: Light.dir, air: 0, lamp: V4(), aim: V4() }, `#include <packing>
     ${Z}uniform vec2 px;uniform sampler2D sA,sB;uniform mat4 mA,mB,eye;uniform vec3 sun;uniform float air;uniform vec4 lamp[2],aim[2];
@@ -35,8 +36,8 @@ const Fx = (() => {
       for(int k=0;k<2;k++)if(lamp[k].w>0.){vec3 L=lamp[k].xyz-o;float t=dot(L,r),d=max(length(L-r*t),.3),a=atan(-t/d),e=atan((T-t)/d);   // steps of equal angle seen from the lamp: most of them where it is bright
         for(int i=0;i<8;i++){vec3 p=r*(t+d*tan(mix(a,e,(float(i)+j)/8.)))-L;float m=length(p);b+=smoothstep(aim[k].w,mix(aim[k].w,1.,.6),dot(p/m,aim[k].xyz))*exp(-m/60.)*(e-a)/d*lamp[k].w/8.;}}
       return vec2(s,b);}
-    vec3 P(vec2 u){float n=textureLod(dep,u,0.).r*2.-1.,z=pj.w/(n+pj.z);return vec3((u*2.-1.)/pj.xy*z,-z);}
-    void main(){float d=texture2D(dep,v).r;vec2 g=mod(floor(gl_FragCoord.xy),4.);float j=mod((g.x*4.+g.y)*7.+g.y*2.,16.)/16.,a=0.,far=Z(v);vec2 li=light(far,j+.03);
+    vec3 P(vec2 u){u=(floor(u/px)+.5)*px;float n=textureLod(dep,u,0.).r*2.-1.,z=pj.w/(n+pj.z);return vec3((u*2.-1.)/pj.xy*z,-z);}
+    void main(){vec2 v=(floor(gl_FragCoord.xy)*2.+.5)*px;float d=texture2D(dep,v).r;vec2 g=mod(floor(gl_FragCoord.xy),4.);float j=mod((g.x*4.+g.y)*7.+g.y*2.,16.)/16.,a=0.,far=Z(v);vec2 li=light(far,j+.03);
       if(d>=1.){gl_FragColor=vec4(1.,far,li);return;}
       vec3 p=P(v),l=p-P(v-vec2(px.x,0.)),r=P(v+vec2(px.x,0.))-p,b=p-P(v-vec2(0.,px.y)),t=P(v+vec2(0.,px.y))-p;
       vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));float z=-p.z,R=min(.24*z/pj.y,3.),rs=R*pj.y/z*.5;
@@ -55,7 +56,7 @@ const Fx = (() => {
 
   const outM = mat({ col: null, occ: null, blo: null, ...zs(), px: new THREE.Vector2(), glow: 0 }, `uniform sampler2D col,occ,blo;${Z}uniform vec2 px;uniform float glow;
     void main(){vec3 c=texture2D(col,v).rgb;
-      float z=Z(v);vec3 a=vec3(0.),s=a;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec4 q=texture2D(occ,v+(vec2(x,y)-1.5)*px);float e=pow(abs(q.g-z)/z,2.)*40.;vec3 w=vec3(1./(1e-3+e),vec2(1./(.5+e)));a+=q.rba*w;s+=w;}   // light in the air is smoothed more loosely, or it gets stripes over flat ground
+      float z=Z(v);vec3 a=vec3(0.),s=a;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec4 q=texture2D(occ,(floor(gl_FragCoord.xy*.5)+vec2(x,y)-1.5)*px);float e=pow(abs(q.g-z)/z,2.)*40.;vec3 w=vec3(1./(1e-3+e),vec2(1./(.5+e)));a+=q.rba*w;s+=w;}   // light in the air is smoothed more loosely, or it gets stripes over flat ground
       a/=s;float lum=dot(c,vec3(.3,.59,.11));c*=mix(a.r,1.,lum*lum*.4);   // direct sun and lit screens are not ambient light
       c=1.-(1.-c*exp(min(a.g,0.)))*exp(-max(a.g,0.)*vec3(1.,.9,.72)-a.b*vec3(1.,.93,.8));if(glow>0.)c=sqrt(c*c+texture2D(blo,v).rgb*glow);
       gl_FragColor=vec4(min(c,1.),1.);}`);
