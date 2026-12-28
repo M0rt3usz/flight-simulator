@@ -12,7 +12,7 @@ const CONTROLS = [
   { id: 'throttle', grp: 'Engine', name: 'Throttle', type: 'rng', min: 0, max: 1, step: .05, init: 0, fmt: v => pct(v) + ' open', info: 'Push in for power. Static full-throttle RPM is about 2,300.' },
   { id: 'mixture', grp: 'Engine', name: 'Mixture', type: 'rng', min: 0, max: 1, step: .1, init: 0, tog: 1, fmt: v => v > .97 ? 'Full rich' : v < .03 ? 'Idle cut-off' : pct(v), info: 'Red vernier knob. In is rich, fully out shuts the engine down.' },
   { id: 'carb', grp: 'Engine', name: 'Carburettor heat', type: 'rng', min: 0, max: 1, step: .25, init: 0, tog: 1, fmt: v => v > .97 ? 'Hot' : v < .03 ? 'Cold' : pct(v) + ' hot', info: 'Pull for heated, unfiltered air. RPM drops slightly.' },
-  { id: 'choke', only: 'at3', grp: 'Engine', name: 'Choke', type: 'rng', min: 0, max: 1, step: .25, init: 0, tog: 1, fmt: v => v < .03 ? 'Off' : pct(v), info: 'Pull for a cold start with the throttle closed. Push it back in once the engine runs smoothly.' },
+  { id: 'choke', only: 'at3', grp: 'Engine', name: 'Choke', type: 'rng', min: 0, max: 1, step: .25, init: 0, tog: 1, fmt: v => v < .03 ? 'Off' : pct(v), info: 'Pull for a cold start with the throttle closed. Push it back in once the engine runs smoothly, or it costs power.' },
   { id: 'pump', only: 'at3', grp: 'Engine', name: 'Electric fuel pump', type: 'sw', init: 0, info: 'Backs up the engine pump. On for start, take-off and landing.' },
   { id: 'primer', grp: 'Engine', name: 'Primer', type: 'push', info: 'Each click is one stroke of raw fuel into the cylinders. A cold engine needs 1 to 3.' },
   { id: 'ign', grp: 'Engine', name: 'Ignition switch', type: 'sel', vals: IGN, init: 0, info: 'Key switch. Click past BOTH for START; it springs back by itself. Right-click goes back one position.' },
@@ -205,7 +205,7 @@ function step(dt) {
     const load = .35 + .65 * S.throttle;
     if (S.ign == 1 || S.ign == 2) target -= 110 * gear * load;
     target -= 140 * gear * load * S.carb;
-    if (id == 'at3') target += (S.choke * 500 - S.choke * S.throttle * 2600) * (S.oilT > 40 ? .4 : 1);   // choke lifts a cold idle and chokes an open throttle
+    if (id == 'at3') target += (S.choke * 500 - S.choke * S.throttle * 1100) * (S.oilT > 40 ? .4 : 1);   // choke lifts a cold idle and costs some power on an open throttle
     if (S.mixture < .5) target *= 1 - (.5 - S.mixture) * .9;
     const burn = dt / 3600 * (R.burn[0] + R.burn[1] * Math.pow(S.rpm / R.burn[2], 2)) * (.75 + .25 * S.mixture), left = Math.max(0, 1 - burn / (S.fuelL + S.fuelR || 1));
     S.fuelL *= left;

@@ -66,7 +66,7 @@ setCtl('ckhz1', 1000); assert.equal(S.ckhz1, 0);
   run(8); near(S.rpm, 1400, 1700, 'AT-3 idle'); assert(S.gyro > .9, 'electric gyros');
   setCtl('throttle', 1); run(6); near(S.rpm, 4950, 5150, 'AT-3 static full throttle'); near(S.rpm / Plane.now.gear, 2040, 2120, 'AT-3 propeller'); assert(S.alternator && S.amps > 0);
   S.ias = 110; run(5); near(S.rpm, 5300, 5800, 'AT-3 full throttle at 110 kt'); S.ias = 123; run(5); near(S.rpm, 5300, 5900, 'AT-3 at the red line');
-  setCtl('choke', 1); run(4); assert(S.rpm < 5000, 'choke floods an open throttle'); setCtl('choke', 0);
+  { const clear = S.rpm; setCtl('choke', 1); run(4); near(clear - S.rpm, 100, 700, 'rpm a forgotten choke costs'); setCtl('choke', 0); }
   setCtl('throttle', .7); S.ias = 100; run(5); const f0 = S.fuelL; run(360); near((f0 - S.fuelL) * 10 * 3.785, 14, 24, 'AT-3 litres/h'); assert.equal(S.fuelR, 0);
   setCtl('throttle', 0); S.ias = 62; run(8); near(S.rpm, 1500, 2600, 'AT-3 idle on approach');
   // hand lever: no battery needed, and it moves at once

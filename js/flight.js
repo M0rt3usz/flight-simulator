@@ -239,7 +239,7 @@ let stepFlight, resetFlight;
     const yaw = -((w.hdg ?? 40) - 40) / D2, th = V > 15 ? climb + b.a : 0, [cy, sy, cp, sp] = [cos(yaw / 2), sin(yaw / 2), cos(th / 2), sin(th / 2)];
     F.pos = pos; F.q = { x: cy * sp, y: sy * cp, z: -sy * sp, w: cy * cp }; F.omega = { x: 0, y: 0, z: 0 };
     F.vel = { x: -V * cos(climb) * sin(yaw) + (V ? F.wind.x : 0), y: V * sin(climb), z: -V * cos(climb) * cos(yaw) + (V ? F.wind.z : 0) };
-    const air = V > 15;
+    const air = V > 15; if (where == 'runway') b.trim = balance(PL.now.v.climb * KT, .08, 0, rho).trim;   // trimmed for the climb before take-off
     Object.assign(F, { g: 1, slip: 0, stall: 0, onGround: !air, gear: air ? [0, 0, 0] : LEGS.slice(0, 3).map(l => -l[1] / l[5]), crashed: '', warn: '', touchdown: null, airborneT: 0, t: 0 }); tooFast = 0;
     for (const g of grip) g[0] = g[1] = 0;
     gust.fill(0); Object.assign(land, { x: pos.x, z: pos.z, h: air ? 0 : pos.y, gx: 0, gz: 0, n: [0, 1, 0], s: air ? 'grass' : where == 'runway' ? 'runway' : 'taxi' });

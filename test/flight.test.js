@@ -1,5 +1,5 @@
 // Flies both airplanes with a simple autopilot and compares them with handbook-like numbers. Run: node test/flight.test.js
-const { S, setPlane } = require('../js/systems.js'), { Plane } = require('../js/planes.js'), { F, stepFlight, resetFlight } = require('../js/flight.js');
+const { S, setPlane, step } = require('../js/systems.js'), { Plane } = require('../js/planes.js'), { F, stepFlight, resetFlight } = require('../js/flight.js');
 const H = 1 / 60, flat = { height: () => 0, surface: () => 'runway' }, bad = [];
 const check = (what, v, lo, hi) => { const ok = v >= lo && v <= hi; console.log((ok ? 'ok   ' : 'FAIL ') + Plane.now.id + ' ' + what + ': ' + (+v).toFixed(2) + `  (${lo} to ${hi})`); if (!ok) bad.push(Plane.now.id + ' ' + what); };
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -82,6 +82,8 @@ for (const [what, ias, fl, vs] of [['climb', n.v.climb, 0, 600], ['approach', n.
 // full fuel against nearly empty: lighter climbs better
 { const climb = l => { S.fuelL = l; S.fuelR = 0; air(67, { rpm: eng(1, 67) }, 30); run(20, () => { level(); holdIas(67); }); const a = F.altFt; run(20, () => { level(); holdIas(67); }); return (F.altFt - a) * 3; }, heavy = climb(Plane.now.fuel[0] + Plane.now.fuel[1]), light = climb(1); [S.fuelL, S.fuelR] = Plane.now.fuel; check('climb gained by burning the fuel off, fpm', light - heavy, 10, 150); }
 }
+// a forgotten choke on a cold engine makes the AT-3's run longer, but it still flies
+{ setPlane('at3'); resetFlight('runway'); Object.assign(S, { batt: 1, running: true, ign: 3, pbrk: 0, chocks: 0, choke: 1, oilT: 15, throttle: 1, rpm: 1500 }); let r = 0; run(40, () => { S.ias = F.ias; step(H); S.rudder = cl((130 - F.hdg) * .12, -1, 1); S.roll = cl(-F.bank * .03, -1, 1); S.pitch = F.ias > 48 ? .35 : 0; r = F.pos.x + 480; return F.aglFt < 5; }); check('ground run with the choke out, m', r, 200, 400); }
 suite('c152', { run: [170, 330], climb: [640, 800], top: [102, 113], vs: [37, 44], vs0: [31, 39], roll: [38, 65] });
 suite('at3', { run: [110, 230], climb: [730, 950], top: [112, 121], vs: [44, 53], vs0: [39, 46], roll: [48, 100] });   // published: 160 m, 730 to 906 fpm, 116 to 119 kt, 45 kt
 if (bad.length) { console.log(bad.length + ' failed'); process.exitCode = 1; } else console.log('flight ok');

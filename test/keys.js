@@ -10,5 +10,6 @@
   FlightUI.paused = true; document.querySelector('#flyBtn').click(); document.querySelector('[data-f=landing]').click(); await new Promise(r => setTimeout(r, 300));
   fly(200, () => { if (F.onGround && F.airborneT == 0) { key('KeyS', 1); key('ArrowDown', 0); key('ArrowUp', 0); key('KeyB', F.gs < 45); return F.gs > 27; } bank(Math.max(-12, Math.min(12, (-120 - F.pos.z) * .3 - F.vel.z * 2 + dh(130) * .4))); const want = Math.max(0, (-350 - F.pos.x) * .0524), e = want - F.pos.y;
     if (F.aglFt > 18) { nose(-1 + (F.ias - v.approach - 1) * .8); key('KeyW', e > 3 && F.vs < 0 || F.vs < -700); key('KeyS', e < -3 && F.vs > -600); } else { key('KeyW', 0); key('KeyS', 1); nose(5 + Math.max(0, -F.vs - 200) * .02); } });
-  for (const k in on) key(k, 0); note('landing'); log.push(JSON.stringify(F.touchdown)); return log.join('\n');
+  for (const k in on) key(k, 0); note('landing'); log.push(JSON.stringify(F.touchdown));
+  FlightUI.paused = true; document.querySelector('#flyBtn').click(); document.querySelector('[data-f=takeoff]').click(); await new Promise(r => setTimeout(r, 300)); key('KeyW', 1); key('ArrowDown', 1); let st = 0; fly(35, () => { if (!F.onGround) st = Math.max(st, F.stall); }); for (const k in on) key(k, 0); note(`down arrow held all the way, ${F.crashed || F.aglFt < 100 || st > .5 ? 'FAIL' : 'ok'}, stall ${st.toFixed(2)}`); return log.join('\n');
 })()

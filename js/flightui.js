@@ -22,7 +22,7 @@ const FlightUI = (() => {
     ['Down. Keep straight with A and D, and hold B to brake.', () => F.gs < 3]];
   const FLIGHTS = {
     ramp: { t: 'Start from the ramp', d: 'Start the engine yourself and taxi out.', at: 'ramp', steps: [
-      ['', () => S.running], ['Engine running. Click the parking brake to release it.', () => !S.pbrk],
+      ['', () => S.running], ['Engine running. Push the choke back in: it costs power.', () => S.choke < .05], ['Click the parking brake to release it.', () => !S.pbrk],
       ['Add a little power, about {taxi} rpm, and follow the yellow line straight ahead. Steer with A and D; hold B to brake.', () => F.pos.z < -85],
       ['Turn right onto the runway until the heading reads 130. There is plenty of length left.', () => F.surface == 'runway' && near(130, 12)], ...climbOut, ['That is a take-off. Explore, or come back and land on 13.', () => false]] },
     takeoff: { t: 'Take off from runway 13', d: 'Engine running, lined up and ready.', at: 'runway', steps: [...climbOut, ['That is a take-off. Fly where you like, or press R to try it again.', () => false]] },
@@ -49,7 +49,7 @@ const FlightUI = (() => {
     dlg.addEventListener('click', e => { const t = e.target.closest('button'); if (t) choose(t.dataset); });
     dlg.addEventListener('change', e => { if (e.target.name == 'wind') { wind = e.target.value; setWind(); } else if (e.target.name == 'time') setNight(e.target.value == 'night'); else if (e.target.name == 'sound') setSound(e.target.checked); else if (e.target.name == 'yokes') showYokes(e.target.checked); else if (e.target.name in opt) setOpt(e.target.name, e.target.checked);
       else if (e.target.name == 'plane') { pick = e.target.value; if (ui.mode != 'fly') { apply(); api.start('explore'); } menu(); dlg.querySelector('[name=plane]:checked').focus(); } });
-    $('coach').onclick = e => { const k = e.target.dataset.a; if (k == 'show') { const n = todo(); const id = S.running ? 'pbrk' : n?.[1]; if (id) { focusCtl(id); show(id); } } else if (k == 'ahead') cam(0); };
+    $('coach').onclick = e => { const k = e.target.dataset.a; if (k == 'show') { const n = todo(); const id = !S.running ? n?.[1] : S.choke > .05 ? 'choke' : 'pbrk'; if (id) { focusCtl(id); show(id); } } else if (k == 'ahead') cam(0); };
     addEventListener('keydown', key); addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden && ui.mode == 'fly' && !dlg.open) pause(); });
     pick = Plane.now.id; for (const k in opt) setOpt(k, opt[k]);
@@ -123,6 +123,7 @@ const FlightUI = (() => {
     if (gp) { const [x, yy, rx] = gp.axes; if (dz(x) || dz(yy)) { r = dz(x); p = dz(yy); direct = true; } y ||= dz(rx || 0); t ||= (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); br ||= on(gp.buttons[0]?.pressed); for (const [b, f] of [[12, () => flap(S.flaps - 1)], [13, () => flap(S.flaps + 1)], [3, () => cam(camNo + 1)], [9, pause]]) { const d = !!gp.buttons[b]?.pressed; if (d && !was[b]) f(); was[b] = d; } }
     const soft = clamp(1.25 - F.ias / 150, .5, 1), goal = { pitch: p * soft * (p < 0 ? .7 : .8), roll: r * soft * .85, rudder: y * (F.onGround ? 1 : .6) };
     held = p && !direct ? held + dt : 0; if (!direct) goal.pitch *= clamp((S.throttle < .15 ? .72 : .42) + max(0, held - 1.2) * .2, 0, 1);   // a key has no half way, so a short press is a light pull
+    if (p > 0 && !direct && F.aglFt < 1000) goal.pitch *= clamp((16 - F.pitch) / 6);   // near the ground a held key stops at a climbing nose instead of pulling into a stall
     if (abs(S.rudder - axis.rudder) > .02) { handsOff = 2; axis.rudder = S.rudder; } handsOff -= dt;            // someone is dragging the pedals
     if (!y && handsOff < 0) goal.rudder = clamp(F.onGround ? (F.gs > 3 ? -F.turnRate * .09 : 0) : F.slip * .55, -.5, .5);   // idle feet damp swings and keep the ball centred
     // a stick moved by the mouse stays where it was put until a key takes over or it is centred
@@ -149,7 +150,7 @@ const FlightUI = (() => {
   function coach() {
     const st = FLIGHTS[flight].steps; while (stepNo < st.length && st[stepNo][1]()) stepNo++;
     let t = stepNo < st.length ? st[stepNo][0] : '', aid = false;
-    if (flight == 'ramp' && !S.running && F.airborneT == 0) { const n = todo(); t = S.note || 'Engine start. Next: ' + (n ? n[0].toLowerCase() : 'ignition to start') + '.'; aid = true; } else if (flight == 'ramp' && S.pbrk && S.running) aid = true;
+    if (flight == 'ramp' && !S.running && F.airborneT == 0) { const n = todo(); t = S.note || 'Engine start. Next: ' + (n ? n[0].toLowerCase() : 'ignition to start') + '.'; aid = true; } else if (flight == 'ramp' && (S.pbrk || S.choke > .05) && S.running) aid = true;
     if (!S.running && F.airborneT > 2) t = 'The engine has stopped. Hold {glide} kt and glide to somewhere flat.';
     t = fill(t); if (touch) t = t.replace('Hold W for full power', 'Slide the power up').replace(/hold the down arrow gently/, 'pull the stick down gently').replace(/ with A and D/g, ' with L and R').replace(/ with T and G/, ' with the trim buttons').replace(/ \((F|S)\)/g, '').replace('hold B to brake', 'hold Brake').replace('C changes the camera', 'the camera icon changes the view').replace(', or press R to try it again', '');
     if (t != coachText) { coachText = t; $('coach').firstChild.textContent = t; coachT = performance.now() + 4500 + t.length * 55; } $('coach').classList.toggle('gone', !aid && performance.now() > coachT); $('coach').hidden = !t; for (const b of $('coach').querySelectorAll('button')) b.hidden = !aid;
