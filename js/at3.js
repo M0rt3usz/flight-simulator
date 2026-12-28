@@ -52,7 +52,7 @@ function buildAT3() {
     for (let i = 0, k = 0; i <= nz; i++) for (let j = 0; j <= na; j++, k++) { const [z0, t] = at2(i / nz, j / na), z = clamp(z0, -.998, 4.448), n = V(...sec(z, t + d, off)).sub(V(...sec(z, t - d, off))).cross(V(...sec(z + d, t, off)).sub(V(...sec(z - d, t, off)))).normalize(), q = inner ? -1 : 1; N.setXYZ(k, s * n.x * q, n.y * q, n.z * q); }
     return o;
   };
-  const trim = std(0x8f959b, .9), trimDk = std(0x4b4f55, .85), felt = std(0x101113, 1, 0, { side: THREE.DoubleSide, envMapIntensity: 0 }), seatM = std(0x2f3a4a, .95), seatIn = std(0x596b82, .95); for (const m of [trim, trimDk]) { m.side = THREE.DoubleSide; m.bumpMap = gSkin; m.bumpScale = .5; } for (const m of [seatM, seatIn]) { m.bumpMap = gCloth; m.bumpScale = .8; }
+  const trim = std(0x8f959b, .9), trimDk = std(0x4b4f55, .85), felt = std(0x101113, 1, 0, { side: THREE.DoubleSide, envMapIntensity: 0 }), seatM = std(0x2f3a4a, .95), seatIn = std(0x596b82, .95); for (const m of [trim, trimDk]) { m.side = THREE.DoubleSide; m.bumpMap = gSkin; m.bumpScale = .5; } for (const m of [seatM, seatIn]) upholster(m, 'linen', .27);
   const canopy = group(), HY = 1.02, HZ = .02, Cn = at(group(canopy), 0, HY, HZ); canopy.position.set(0, -HY, -HZ); Cn.userData.dyn = canopy.userData.dyn = true; canopy.userData.ctl = 'canopy'; air.add(Cn);
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x9b9a9a, transparent: true, opacity: .30, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   for (const s of [-1, 1]) {

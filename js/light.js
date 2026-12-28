@@ -42,5 +42,5 @@ const Light = (() => {
     }
     far.shadow.matrix.multiplyMatrices(K, inv.copy(land.matrixWorld).invert());
   }
-  return { sun, far, aim, shadows };
+  return { sun, far, dir, aim, shadows };
 })();

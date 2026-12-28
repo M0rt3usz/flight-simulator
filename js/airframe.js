@@ -100,7 +100,7 @@ const inMat = (color, alpha, o = {}) => std(color, .9, 0, { alphaMap: alpha, alp
 const glassMat = alpha => new THREE.MeshPhysicalMaterial({ color: 0xdfeef0, alphaMap: alpha, alphaTest: .05, transparent: true, opacity: .2, roughness: .03, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
 
 const doors = {}, cowlTop = new THREE.Group();
-function outline(name) {                                   // the opening's edge in (z, y), corners rounded like the mask
+function outline(name, inset = 0) {                        // the opening's edge in (z, y), corners rounded like the mask
   const c = new THREE.Path(), pts = OPEN[name], R = RAD[name];
   pts.forEach((p, i) => {
     const o = pts[(i + pts.length - 1) % pts.length], q = pts[(i + 1) % pts.length];
@@ -110,21 +110,30 @@ function outline(name) {                                   // the opening's edge
     c.quadraticCurveTo(p[0], p[1], b[0], b[1]);
   });
   c.closePath();
-  return c.getSpacedPoints(400).slice(0, -1);
+  const e = c.getSpacedPoints(400).slice(0, -1); if (!inset) return e;
+  const k = inset * sign(THREE.ShapeUtils.area(e));
+  return e.map((p, i) => { const a = e.at(i - 1), b = e[(i + 1) % e.length], l = hypot(b.x - a.x, b.y - a.y); return new THREE.Vector2(p.x - (b.y - a.y) / l * k, p.y + (b.x - a.x) / l * k); });
+}
+const rim = (name, side, off, inset) => outline(name, inset).map(p => [side * halfWidth(p.x, p.y, off), p.y, p.x]);
+function reveal(A, B, mat) {                               // a band between two closed edges: the thickness of a wall or a frame
+  const n = 300, P = [], I = []; for (const E of [A, B]) for (const q of new THREE.CatmullRomCurve3(E.map(q => V(...q)), true).getSpacedPoints(n)) P.push(q.x, q.y, q.z);
+  for (let i = 0; i < n; i++) I.push(i, i + 1, i + n + 1, i + 1, i + n + 2, i + n + 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return mesh(g, mat);
 }
 function seal(name, side, r, mat, off = 0) {               // rubber or trim bead round an opening in one side
   return mesh(tube(outline(name).filter((p, i) => i % 3 == 0).map(p => [side * halfWidth(p.x, p.y, off), p.y, p.x]), r, 220, true, 6), mat);
 }
 const angAt = (z, y) => { let lo = 0, hi = PI / 2; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; section(z, m)[1] < y ? lo = m : hi = m; } return lo; };
-function wrapSeal(name, r, mat, off = 0) {                 // one closed bead for an opening that wraps over the top, left to right
+function wrapRim(name, off = 0) {                          // the closed edge of an opening that wraps over the top, left to right
   const pts = OPEN[name], z0 = pts[1][0], z1 = pts[3][0], lim = z => max(section(z, .95, off)[1], (z < (z0 + z1) / 2 ? pts[1][1] : pts[3][1]) + RAD[name] + .003);
   let half = outline(name).filter(p => p.y < (min(abs(p.x - z0), abs(p.x - z1)) < 1e-4 ? lim(p.x) : cTop(p.x) - off)).map(p => [halfWidth(p.x, p.y, off), p.y, p.x]);
   if (half[0][2] > half[half.length - 1][2]) half.reverse();
   const crest = z => { const y = lim(z), a0 = angAt(z, y), out = []; for (let i = 1; i <= 24; i++) out.push(section(z, lerp(a0, PI / 2, i / 24), off)); return out; };
   half = [...crest(z0).reverse(), ...half.filter((p, i) => i % 3 == 0), ...crest(z1)];
   const other = half.slice(1, -1).reverse().map(p => [-p[0], p[1], p[2]]);
-  return mesh(tube([...half, ...other], r, 480, true, 8), mat);
+  return [...half, ...other];
 }
+const wrapSeal = (name, r, mat, off) => mesh(tube(wrapRim(name, off), r, 480, true, 8), mat);
 
 for (const s of [-1, 1]) {
   const H = PI / 2;
@@ -133,18 +142,24 @@ for (const s of [-1, 1]) {
   air.add(hull(s, .2, 2.92, -.2, H, 130, 50, glassMat(mGlass), .008));
   air.add(hull(s, -.66, -.004, -H, 0, 30, 30, skinMat(s, null, { side: THREE.DoubleSide })));
   cowlTop.add(hull(s, -.66, -.004, 0, H, 30, 30, skinMat(s, null, { side: THREE.DoubleSide })));
-  air.add(seal('sideWin', s, .006, M.blackMatte), seal('sideWin', s, .008, M.vinyl, .03));
-  air.add(seal('door', s, .0045, M.rubber, .004), seal('door', s, .011, M.vinyl, .032));
+  air.add(seal('sideWin', s, .006, M.blackMatte), seal('sideWin', s, .008, M.vinyl, .03), reveal(rim('sideWin', s, 0), rim('sideWin', s, .03), M.vinyl));
+  air.add(seal('door', s, .0035, M.rubber, .002), seal('door', s, .011, M.vinyl, .032), reveal(rim('door', s, .001), rim('door', s, .032), M.vinyl));
 
   // door assembly, pivoted on its front edge
   const hx = s * halfWidth(.47, 1.1), D = at(group(), hx, 0, .47), inn = at(group(), -hx, 0, -.47);
   D.add(inn); air.add(D); D.userData.dyn = inn.userData.dyn = true; inn.userData.ctl = 'door' + (s < 0 ? 'L' : 'R');
   inn.add(hull(s, .44, 1.54, -.9, 1.25, 60, 60, skinMat(s, mDoor)), hull(s, .44, 1.54, -.9, 1.25, 60, 60, inMat(0xb8a88c, mDoor), .028, true));
-  inn.add(seal('doorWin', s, .006, M.blackMatte), seal('doorWin', s, .010, M.vinyl, .034));
+  inn.add(seal('doorWin', s, .006, M.blackMatte), seal('doorWin', s, .010, M.vinyl, .034), reveal(rim('doorWin', s, 0), rim('doorWin', s, .034), M.vinyl), reveal(rim('door', s, .001, .003), rim('door', s, .028, .003), M.vinyl));
   const wy = 1.87, wx = s * halfWidth(1.1, wy), W = at(group(), wx, wy, 0), wi = at(group(), -wx, -wy, 0);
   W.add(wi); inn.add(W); W.userData.dyn = true;
   wi.add(hull(s, .5, 1.5, .1, 1.25, 40, 40, glassMat(mDoorWin), .008));
-  const latch = mesh(rbox(.012, .02, .06, .004), M.chrome, s * (halfWidth(1, 1.49) - .035), 1.492, 1.0); wi.add(latch);
+  // its own frame, a square section all round, then the latch: a lever on the lower frame that turns down into a catch on the door
+  const frM = std(0xe2dfd4, .45, 0, { side: THREE.DoubleSide }), fr = [[.007, .0075], [.007, .022], [.023, .022], [.023, .0075]].map(q => rim('doorWin', s, ...q)); fr.forEach((e, i) => wi.add(reveal(e, fr[(i + 1) % 4], frM)));
+  const lx = halfWidth(1, 1.484, .023), lever = at(group(mesh(cylX(.008, .008), M.chrome, -s * .029, 0, 0), mesh(rbox(.006, .046, .013, .0025), M.chrome, -s * .031, -.018, 0)), 0, 0, 0),
+    latch = at(group(mesh(rbox(.004, .013, .044, .0015), M.chrome, -s * .001, 0, 0), mesh(cylX(.0055, .028), M.chrome, -s * .014, 0, 0), lever), s * lx, 1.484, 1.0); wi.add(latch); lever.userData.dyn = true;
+  inn.add(mesh(rbox(.022, .010, .030, .002), M.chrome, s * (halfWidth(1, 1.448, .028) - .009), 1.448, 1.0));
+  // friction stay between the door and the window's front edge
+  const g0 = V(s * halfWidth(.715, 1.70, .03), 1.70, .715), w0 = V(s * halfWidth(.665, 1.60, .021), 1.60, .665), stay = at(group(mesh(cyl(.0028, 1, 10).translate(0, .5, 0), M.steel)), ...g0), w1 = V(0, 0, 0); stay.userData.dyn = true; inn.add(stay);
   const side = s < 0 ? 'L' : 'R';
   // outside handle, inside handle, armrest, pull strap, map pocket, hinges, placard
   const ox = s * (halfWidth(1.42, 1.3) + .008);
@@ -157,12 +172,15 @@ for (const s of [-1, 1]) {
   doors[side] = D;
   bind('door' + side, handle, v => { D.rotation.y = s * 1.05 * v; handle.rotation.x = -.9 * min(1, v * 4) * (v < 1 ? 1 : 0); });
   parts['door' + side].out = [inn];                         // from outside the whole door is the button
-  bind('win' + side, latch, v => { W.rotation.z = s * 1.1 * v; });
+  bind('win' + side, latch, v => {
+    lever.rotation.x = -PI / 2 * min(1, v * 5); W.rotation.z = s * 1.1 * max(0, v - .2) / .8;                // the lever first, then the window
+    w1.copy(w0).sub(W.position).applyQuaternion(W.quaternion).add(W.position).sub(stay.position); stay.scale.y = w1.length(); stay.quaternion.setFromUnitVectors(V(0, 1, 0), w1.normalize());
+  });
 }
 air.add(cowlTop);
 
 // windshield and rear window frames, A-posts
-air.add(wrapSeal('shield', .008, M.blackMatte), wrapSeal('rear', .008, M.blackMatte), wrapSeal('rear', .011, M.vinyl, .03));
+air.add(wrapSeal('shield', .008, M.blackMatte), wrapSeal('rear', .008, M.blackMatte), wrapSeal('rear', .011, M.vinyl, .03), reveal(wrapRim('rear'), wrapRim('rear', .03), M.vinyl));
 for (const s of [-1, 1]) {
   const post = []; for (let i = 0; i <= 14; i++) { const t = i / 14, z = lerp(.415, .70, t), y = lerp(1.42, 1.95, t); post.push([s * halfWidth(z, y), y, z]); }
   air.add(mesh(tube(post, .012, 30), M.white), mesh(tube(post.map(p => [p[0] * .955, p[1], p[2] + .02]), .017, 30), M.vinyl));
@@ -274,7 +292,7 @@ let lamps = {};      // light id -> [{ mat, colour, light?, sprite? }]
 function lamp(id, parent, geo, x, y, z, color, power, size, lens = color) {
   const mat = std(lens, .1, 0, { emissive: color, emissiveIntensity: 0, transparent: true, opacity: .9 }), m = mesh(geo, mat, x, y, z); parent.add(m);
   const light = power ? new THREE.PointLight(color, 0, 9, 1.6) : null; if (light) { light.position.set(x, y, z); parent.add(light); }
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); sp.scale.setScalar(size); sp.position.set(x, y, z); parent.add(sp);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, ...GLOW, depthWrite: false, transparent: true, opacity: 0 })); sp.scale.setScalar(size); sp.position.set(x, y, z); parent.add(sp);
   (lamps[id] ??= []).push({ mat, light, sp, power });
   return m;
 }

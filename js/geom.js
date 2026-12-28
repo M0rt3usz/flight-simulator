@@ -40,6 +40,8 @@ function surf(f, nu, nv, { flip = false, uvf, uv1f } = {}) {
   return g;
 }
 
+// lights that add up. In alpha they take away: 1 is no glow, less is light that fx.js spreads as bloom
+const GLOW = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.ReverseSubtractEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
 const std = (color, roughness = .6, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
 const M = {
   white: new THREE.MeshPhysicalMaterial({ color: 0xf4f3ee, roughness: .32, clearcoat: .7, clearcoatRoughness: .12 }),
@@ -137,12 +139,24 @@ function bind(id, obj, pose) {
   obj.userData.ctl = id; obj.userData.dyn = true;
   return obj;
 }
+// Photographed surfaces from tex/. _c is colour, evened out to a mean of .5 so every part keeps its own colour; _n holds the bumps in red and green and the roughness, mean .5, in blue.
+// Plain grey until the picture is there, or for good if it can't be loaded.
+const photo = (name, srgb) => {
+  const t = canvas(1, 1, c => { c.fillStyle = srgb ? '#bcbcbc' : '#808080'; c.fillRect(0, 0, 1, 1); }, { srgb }), i = new Image(); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  i.crossOrigin = 'anonymous'; i.onload = () => { t.dispose(); t.image = i; t.needsUpdate = true; }; i.src = `tex/${name}_${srgb ? 'c.webp' : 'n.jpg'}`; return t;
+};
+{ const C = THREE.ShaderChunk, n = 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', r = 'roughnessFactor *= texelRoughness.g;'; console.assert(C.normal_fragment_maps.includes(n) && C.roughnessmap_fragment.includes(r), 'three changed its texture code');
+  C.normal_fragment_maps = C.normal_fragment_maps.replace(n, n + 'mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy)));'); C.roughnessmap_fragment = C.roughnessmap_fragment.replace(r, 'roughnessFactor*=texelRoughness.b*2.;'); }
+const photos = {}, upholster = (m, name, size) => {   // size: how many metres the picture shows
+  const [c, n] = photos[name] ??= [1, 0].map(k => { const t = photo(name, !!k); t.repeat.set(1 / size, 1 / size); return t; });
+  m.color.multiplyScalar(2); return Object.assign(m, { map: c, normalMap: n, roughnessMap: n });
+};
 // Fabric and vinyl surfaces: bake() gives these box-projected UVs in metres so the weave has one scale everywhere.
 const grain = (size, draw) => { const t = canvas(256, 256, draw, { srgb: false }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / size, 1 / size); return t; };
 const speck = (n, r) => c => { c.fillStyle = '#888'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < n; i++) { const v = Math.random() * 255 | 0, x = Math.random() * 256, y = Math.random() * 256; c.fillStyle = `rgba(${v},${v},${v},.5)`; for (const a of [0, -256]) for (const b of [0, -256]) { c.beginPath(); c.arc(x + a, y + b, r * (.5 + Math.random()), 0, 7); c.fill(); } } };
 const weave = c => { for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) { const g = (i + j) % 2 ? c.createLinearGradient(i * 8, 0, i * 8 + 8, 0) : c.createLinearGradient(0, j * 8, 0, j * 8 + 8); g.addColorStop(0, '#444'); g.addColorStop(.5, '#eee'); g.addColorStop(1, '#444'); c.fillStyle = g; c.fillRect(i * 8, j * 8, 8, 8); } };
-const gVinyl = grain(.06, speck(1500, 4)), gCloth = grain(.05, weave), gCarpet = grain(.07, speck(7000, 1.6));
-for (const [k, t, s] of [['vinyl', gVinyl, .8], ['headliner', gCloth, .5], ['cloth', gCloth, 1], ['clothDark', gVinyl, .9], ['carpet', gCarpet, 3]]) Object.assign(M[k], { bumpMap: t, bumpScale: s });
+const gVinyl = grain(.06, speck(1500, 4)), gCloth = grain(.05, weave);
+for (const [k, t, s] of [['vinyl', 'leather', .3], ['clothDark', 'leather', .3], ['cloth', 'linen', .27], ['headliner', 'linen', .27], ['carpet', 'carpet', .6]]) upholster(M[k], t, s);
 M.belt.side = M.headliner.side = THREE.DoubleSide; Object.assign(M.belt, { bumpMap: gCloth, bumpScale: 1 });
 // Merge static meshes that share a palette material, stopping at anything that moves. Cuts draw calls by about 10x.
 function bake(root) {
@@ -150,7 +164,7 @@ function bake(root) {
   const walk = o => { for (const c of [...o.children]) { if (c.userData.dyn) { bake(c); continue; } walk(c); if (c.isMesh && shared.has(c.material) && !c.children.length) { if (!by.has(c.material)) by.set(c.material, []); by.get(c.material).push(c); } } };
   walk(root);
   const v = new THREE.Vector3(), mat = new THREE.Matrix4(), nm = new THREE.Matrix3();
-  for (const [m, list] of by) if (list.length > 1 || m.bumpMap) {
+  for (const [m, list] of by) if (list.length > 1 || m.bumpMap || m.normalMap) {
     const P = [], N = [], I = [], U = [];
     for (const o of list) {
       const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, k = g.index ? g.index.count : p.count;
@@ -161,7 +175,7 @@ function bake(root) {
       o.removeFromParent();
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
-    if (m.bumpMap) { for (let i = 0; i < P.length; i += 3) { const x = abs(N[i]), y = abs(N[i + 1]), z = abs(N[i + 2]); x > y && x > z ? U.push(P[i + 2], P[i + 1]) : y > z ? U.push(P[i], P[i + 2]) : U.push(P[i], P[i + 1]); } g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); }
+    if (m.bumpMap || m.normalMap) { for (let i = 0; i < P.length; i += 3) { const x = abs(N[i]), y = abs(N[i + 1]), z = abs(N[i + 2]); x > y && x > z ? U.push(P[i + 2], P[i + 1]) : y > z ? U.push(P[i], P[i + 2]) : U.push(P[i], P[i + 1]); } g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); }
     root.add(mesh(g, m));
   }
 }

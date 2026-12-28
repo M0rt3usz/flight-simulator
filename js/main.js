@@ -24,7 +24,7 @@ const skyMat = new THREE.ShaderMaterial({
   day+=vec3(1.,.86,.62)*(pow(s,1800.)*40.+pow(s,180.)*.9+pow(s,14.)*.16);
   vec3 nt=mix(vec3(.055,.06,.085),vec3(.006,.010,.026),pow(y,.5));vec3 g=r*170.,i=floor(g);nt+=step(.996,h(i.xy+i.z*17.3))*smoothstep(.4,.0,length(fract(g)-.5))*.9*smoothstep(0.,.3,y);
   vec3 col=mix(day,nt,night);if(ambient>.5)col=mix(vec3(dot(min(col,2.),vec3(.3,.59,.11))),min(col,2.),.6);   // the light that fills the shade: the sun itself is a lamp, and shade is less blue than the sky
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=vec4(col,1.-min(1.,pow(s,7000.)*3.)*(1.-night));   // alpha: the sun glows, see fx.js
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }` });
@@ -256,10 +256,10 @@ function start(where, { engine } = {}) {
 
 // ---- frame loop
 let tl = performance.now(), slow = 0, shWas = 0, lag = 0;
-// two seconds of slow pictures, under about 28 a second, and they get a step less sharp. Longer gaps are a page in the background
+// two seconds of slow pictures, under about 28 a second: first the rich light goes, then they get a step less sharp each time. Longer gaps are a page in the background
 function keepUp(gap) {
   if (gap > .5) return; lag = max(0, lag + (gap > .036 ? gap : -2 * gap)); const r = renderer.getPixelRatio();
-  if (lag > 2 && r > .6) { lag = 0; renderer.setPixelRatio(max(.6, r * .8)); Fx.size(); }
+  if (lag > 2 && Fx.rich) lag = Fx.rich = 0; else if (lag > 2 && r > .6) { lag = 0; renderer.setPixelRatio(max(.6, r * .8)); Fx.size(); }
 }
 function pose(dt) {
   let moved = false;

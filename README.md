@@ -44,6 +44,8 @@ Paste `test/pick.js`, `test/keys.js`, `test/mouse.js` and `test/ui.js` into the 
 
 ## How it is put together
 
-Plain scripts, no build step. `planes.js` holds each airplane's numbers, `systems.js` the engine and electrics, `flight.js` the flight model, `airframe.js` and `cockpit.js` the Cessna, `at3.js` and `at3wing.js` the AT-3, `world.js` the scenery, `walk.js` walking, `freecam.js` the free camera, `light.js` the sun and shadows, `fx.js` ambient occlusion and motion blur, `main.js` the camera and controls.
+Plain scripts, no build step. `planes.js` holds each airplane's numbers, `systems.js` the engine and electrics, `flight.js` the flight model, `airframe.js` and `cockpit.js` the Cessna, `at3.js` and `at3wing.js` the AT-3, `world.js` the scenery, `walk.js` walking, `freecam.js` the free camera, `light.js` the sun and shadows, `mirror.js` the reflections in puddles and water, `fx.js` ambient occlusion, motion blur, bloom and light beams, `main.js` the camera and controls.
+
+`tex/` holds photographed surfaces from [Poly Haven](https://polyhaven.com) (CC0, free for any use), evened out and packed: `_c` is colour, `_n` bumps in red and green and roughness in blue.
 
 This is a game, not a training device. It is not connected with Cessna or Aero.

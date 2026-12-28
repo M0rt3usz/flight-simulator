@@ -15,7 +15,7 @@ const SHELF = 1.56, BZ = 2.33;
   cab.add(bulk(.035, .024, M.clothDark));
   cab.add(mesh(surf((u, v) => { const y = lerp(.745, SHELF, v); return [lerp(-1, 1, u) * (halfWidth(BZ, y) - .024), y, BZ]; }, 16, 24), M.vinyl));
   cab.add(mesh(surf((u, v) => { const z = lerp(BZ - .01, 2.92, u); return [lerp(-1, 1, v) * max(.01, halfWidth(z, SHELF) - .02), SHELF, z]; }, 20, 4), M.carpet), mesh(surf((u, v) => { const z = lerp(.775, 2.535, u), y = lerp(1.9365, cTop(2.535) - .026, smooth(2.1, 2.535, z)); return [lerp(-1, 1, v) * (halfWidth(z, y) - .012), y, z]; }, 60, 4), M.headliner), bulk(2.93, .03, M.vinyl));
-  cab.add(mesh(cylX(.009, .80, 16), M.vinyl, 0, SHELF, BZ - .008));
+  cab.add(mesh(cylX(.009, 2 * halfWidth(BZ, SHELF) - .04, 16), M.vinyl, 0, SHELF, BZ - .008));
 }
 for (const s of [-1, 1]) {
   for (const x of [.13, .35]) { cab.add(mesh(rbox(.022, .014, .85, .003), M.alu, s * x, .752, 1.12)); for (let i = 0; i < 9; i++) cab.add(mesh(cyl(.0035, .002, 10), M.black, s * x, .7595, .76 + i * .09)); }
@@ -49,7 +49,7 @@ for (const s of [-1, 1]) {
   }
   seat.add(mesh(rbox(.055, .02, .045, .005), M.chrome, .03, 1.05, -.045), rod([-.17, .90, -.24], [.17, .90, -.24], .007, M.chrome));
   seat.add(back); cab.add(seat);
-  cab.add(strap([[s * .452, 1.80, 1.615], [s * .43, 1.67, 1.56], [s * .37, 1.55, 1.475], [s * .33, 1.50, 1.36], [s * .27, 1.32, 1.30], [s * .16, 1.10, 1.24]], .042, [-s * .55, .35, -.75], M.belt), mesh(rbox(.03, .045, .03, .006), M.chrome, s * .455, 1.81, 1.63));
+  cab.add(strap([[s * halfWidth(1.53, 1.89, .05), 1.89, 1.532], [s * halfWidth(1.53, 1.72, .062), 1.72, 1.53], [s * .385, 1.56, 1.475], [s * .33, 1.50, 1.36], [s * .27, 1.32, 1.30], [s * .16, 1.10, 1.24]], .042, [-s * .55, .35, -.75], M.belt), mesh(rbox(.03, .045, .03, .006), M.chrome, s * halfWidth(1.53, 1.90, .04), 1.90, 1.532));
   if (s > 0) { // a headset left on the right seat
     const h = at(group(mesh(tube([[-.075, 0, 0], [-.07, .075, 0], [0, .115, 0], [.07, .075, 0], [.075, 0, 0]], .006, 40), M.black), mesh(tube([[-.045, .098, 0], [0, .117, 0], [.045, .098, 0]], .012, 20), M.foam)), 0, 1.075, -.02, -1.25, 0, .5);
     for (const k of [-1, 1]) h.add(mesh(rbox(.034, .085, .062, .015), M.foam, k * .078, -.012, 0), mesh(cylX(.036, .016, 28).scale(1, 1.15, .85), M.black, k * .056, -.012, 0));
@@ -287,7 +287,7 @@ function unit(y, h, draw, on) {
   const g = at(group(), RX, y, .003); P.add(g); g.add(mesh(rbox(RW, h - .002, .012, .0025), std(0x1d1f21, .6), 0, 0, 0));
   for (const s of [-1, 1]) g.add(screw(s * (RW / 2 - .005), 0, .0065, .002));
   const t = canvas(1024, Math.round(1024 * h / RW), (c, W, H) => { c.clearRect(0, 0, W, H); const k = W / RW; draw(c, x => W / 2 + x * k, yy => H / 2 - yy * k, k); });
-  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 }); const pl = mesh(new THREE.PlaneGeometry(RW, h), m, 0, 0, .0063); pl.castShadow = false; g.add(pl);
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, ...GLOW, blendDst: THREE.OneMinusSrcAlphaFactor }); const pl = mesh(new THREE.PlaneGeometry(RW, h), m, 0, 0, .0063); pl.castShadow = false; g.add(pl);
   screens.push({ t, m, on }); return g;
 }
 const rt = (c, s, x, y, size = 24, col = INK) => text(c, s, x, y, size, col);
