@@ -90,4 +90,13 @@ setCtl('ckhz1', 1000); assert.equal(S.ckhz1, 0);
   setCtl('propRpm', .43); run(5); near(S.rpm, 1780, 1820, 'the governor holds the lever setting'); S.ias = 110; run(5); near(S.rpm, 1780, 1820, 'at any airspeed');
   setCtl('mixture', 0); run(8); assert(!S.running && S.power === 0); near(S.boost, 750, 765, 'boost with the engine stopped');
 }
+// ---- the Extra: one switch for battery and alternator, primed by the pump, three-way fuel selector, constant-speed propeller
+{
+  setPlane('e300'); assert(has(CTL.propRpm) && has(CTL.pump) && has(CTL.canopy) && has(CTL.gReset) && !has(CTL.flaps) && !has(CTL.primer) && !has(CTL.gReset, 'at3'));
+  for (const c of CONTROLS.filter(c => has(c))) for (const v of c.type == 'rng' ? [c.min, c.max] : c.vals ? c.vals.map((_, i) => i) : [0, 1]) { S[c.id] = v; const t = fmtCtl(c); assert(t && c.info && !/undefined|NaN/.test(t + c.name + c.info), c.id + ' ' + t); }
+  setPlane('e300'); const DO = { canopy: 0, pbrk: 1, fuelValve: 1, propRpm: 1, mixture: 1, throttle: .15, batt: 1, pump: 1, strobe: 1, vol1: .6 };
+  for (const [name, id, ok] of CHECKLIST.e300) { assert(!CTL[id] || has(CTL[id]), 'checklist asks for a missing control: ' + id); if (id == 'ign') start(); else if (id == 'gOil') run(6); else setCtl(id, DO[id]); run(id == 'pump' ? 4 : .5); assert(ok(), 'checklist step not met: ' + name + ' ' + S.note); }
+  setCtl('throttle', 1); run(8); near(S.rpm, 2650, 2710, 'take-off rpm'); near(S.boost / 25.4, 27, 30, 'take-off manifold pressure'); setCtl('propRpm', .7); run(5); near(S.rpm, 2350, 2390, 'the governor holds the lever setting');
+  const [l, r] = [S.fuelL, S.fuelR]; run(20); assert(S.fuelL < l && S.fuelR === r, 'burns from the fuselage tank'); setCtl('fuelValve', 2); run(30); assert(!S.running, 'empty wing tanks stop the engine');
+}
 console.log('systems ok');

@@ -40,13 +40,13 @@ let stepFlight, resetFlight;
   function aero(c, vx, vy, vz, wx, wy, wz, rho, high) {
     f[0] = f[1] = f[2] = m[0] = m[1] = m[2] = 0;
     const u = -vz, V = sqrt(vx * vx + vy * vy + vz * vz), qd = .5 * rho * V * V, beta = V > .5 ? asin(num(vx / V, -1, 1)) : 0;
-    const top = PL.now.flaps[3], flap = num(c.flapPos, 0, top) / top, lift = A.FLAP_CL * Math.pow(flap, .8), aStall = STALL - A.FLAP_STALL * flap;
+    const top = PL.now.flaps.at(-1), flap = top && num(c.flapPos, 0, top) / top, lift = A.FLAP_CL * Math.pow(flap, .8), aStall = STALL - A.FLAP_STALL * flap;
 
     // propeller
     const n = num(c.rpm / PL.now.gear, 0, 3000) / 60, J2 = n > 1 ? (max(0, u) / (n * PROP_D)) ** 2 : 99;
     let T;
-    if (A.POWER) {   // the governor turns the blades to take whatever the engine gives: the thrust is that power over the speed of the air through the disc. The supercharger holds it up to 1,500 m
-      const P = (.60 + .20 * num(u / 50, 0, 1)) * A.POWER * num(c.power, 0, 1) * min(1, rho / 1.058), d = 2 * rho * DISC; let x = max(0, u) + 12;
+    if (A.POWER) {   // the governor turns the blades to take whatever the engine gives: the thrust is that power over the speed of the air through the disc. A supercharger holds it up to where the air is as thin as RATED
+      const P = (.60 + .20 * num(u / 50, 0, 1)) * A.POWER * num(c.power, 0, 1) * min(1, rho / A.RATED), d = 2 * rho * DISC; let x = max(0, u) + 12;
       for (let i = 0; i < 4; i++) x -= (x * x * (x - max(0, u)) - P / d) / (x * (3 * x - 2 * max(0, u)) + 1e-6);
       T = P / x - .05 * qd * DISC * (1 - num(c.power * 4, 0, 1));
     } else T = max(rho * n * n * PROP4 * (A.PROP[0] - A.PROP[1] * J2 - A.PROP[2] * J2 ** 3) * (1.13 - .13 * 1.225 / rho), -.07 * qd * DISC);   // an engine loses power a little faster than the air thins
@@ -55,25 +55,25 @@ let stepFlight, resetFlight;
     const wash = max(0, T) * 2 / (rho * DISC), swirl = T - (A.RIG ?? .62) * qd;      // rigged to fly straight at cruise power
 
     // wing halves
-    const ge = (16 * high / SPAN) ** 2, near = ge / (1 + ge), ail = num(c.roll + .12 * num(c.trimRoll, -1, 1), -1, 1), aTwist = A.TWIST * (.7 * ail + .3 * ail ** 3);
+    const ge = (16 * high / SPAN) ** 2, near = ge / (1 + ge), NEG = A.NEG ?? .27, ail = num(c.roll + .12 * num(c.trimRoll, -1, 1), -1, 1), aTwist = A.TWIST * (.7 * ail + .3 * ail ** 3);
     let down = 0, torn = 0; stallA = -1;
     for (const s of [-1, 1]) {
       const uw = u + wy * s * WING_X, ww = -(vy + wz * s * WING_X), q = .5 * rho * AREA / 2 * (uw * uw + ww * ww);
       const a0 = atan2(ww, uw), a = a0 + s * (DIHEDRAL * beta - aTwist) * (abs(a0) < 1 ? 1 : 0);
       // the roots stall first, so ailerons still work into the stall
-      const as = a + .8 * s * aTwist, sep = 1 / (1 + exp(-(as - aStall) / SOFT)) + 1 / (1 + exp((a + .27) / SOFT));
+      const as = a + .8 * s * aTwist, sep = 1 / (1 + exp(-(as - aStall) / SOFT)) + 1 / (1 + exp((a + NEG) / SOFT));
       // a stalled wing is a flat plate: the force stands square to it
       const att = (CL0 + SLOPE * (1.06 - .06 * near) * a + lift) * (1 - sep), cl = att + sep * (A.POST * sin(2 * a) + .3 * lift);
       const cd = .008 + INDUCED * near * att * att + flap * (A.FLAP_CD[0] + A.FLAP_CD[1] * flap) + sep * 2 * A.POST * sin(a) ** 2;
       const L = q * cl, D = q * cd, C = cos(a0), Sn = sin(a0);
       push(s * WING_X, WING_Y, WING_Z + A.AFT * sep, 0, L * C + D * Sn, D * C - L * Sn);
-      m[0] += q * CHORD * (-.035 - A.FLAP_CM * flap);
-      down += att / 2; torn += min(1, sep) / 2; stallA = max(stallA, as - aStall);
+      m[0] += q * CHORD * ((A.CM0 ?? -.035) - A.FLAP_CM * flap);
+      down += att / 2; torn += min(1, sep) / 2; stallA = max(stallA, as - aStall, A.NEG ? -A.NEG - as : -1);
     }
 
     // tail, partly in the propeller's wash
     const back = u > 0 ? 1 : 0, ut = sqrt(u * u + .3 * wash) * (back || -1), eps = .085 * down * (.35 + .65 * near) * back;
-    const e = num(c.pitch, -1, 1), feel = 1 / (1 + max(0, qd - 500) / 1300);      // cable stretch and stick force at speed
+    const e = num(c.pitch, -1, 1), feel = 1 / (1 + max(0, qd - 500) / (A.FEEL ?? 1300));      // cable stretch and stick force at speed
     const el = A.ELEV[e > 0 ? 0 : 1] * (.6 * e + .4 * e ** 3) * feel + A.TRIM * num(c.trim, -1, 1);   // tail angle the stick is worth
     const wt = -(vy + wz * 0 - wx * TAIL_Z), at = atan2(wt, ut) - eps - A.TAIL_SET, qt = .5 * rho * TAIL_S * (ut * ut + wt * wt);
     const lt = qt * (abs(at) < .3 ? TAIL_A * at : TAIL_A * .3 * sign(at)) - qt * TAIL_A * el * back * (abs(at) < .3 ? 1 : max(.35, 1 - (abs(at) - .3) * 2.2));   // a stalled tail answers the stick weakly
@@ -82,15 +82,16 @@ let stepFlight, resetFlight;
     // the stalled wing's wake hides part of the fin, which is what lets a spin develop
     const uf = sqrt(u * u + .5 * wash) * (back || -1), vf = vx + wy * FIN_Z - wz * FIN_Y, bf = atan2(vf, abs(uf)), qf = .5 * rho * FIN_S * (uf * uf + vf * vf);
     const r = num(c.rudder + .2 * num(c.trimYaw, -1, 1), -1, 1);
-    push(0, FIN_Y, FIN_Z, -qf * (FIN_A * num(bf, -.35, .35) * (1 - A.BLANKET * torn) + FIN_A * .5 * .4 * (.6 * r + .4 * r ** 3) * back), 0, 0);
+    push(0, FIN_Y, FIN_Z, -qf * (FIN_A * num(bf, -.35, .35) * (1 - A.BLANKET * torn) + FIN_A * (A.RUD ?? .2) * (.6 * r + .4 * r ** 3) * back), 0, 0);
 
     // fuselage: drag, side force, and the destabilising moments of a long nose
     const k = .5 * rho * V * AREA;
-    push(0, 0, 0, -k * .34 * vx, -k * .05 * vy, -k * A.BODY * vz);
+    push(0, 0, 0, -k * (A.SIDE ?? .34) * vx, -k * .05 * vy, -k * A.BODY * vz);
     const qs = qd * AREA;
     m[0] += qs * CHORD * .30 * (1 - .8 * torn) * num(-vy / max(V, 1), -.4, .4) - k * 1.6 * wx;
     m[1] += qs * SPAN * .035 * beta * back - k * 1.5 * A.YAWD * (1 - A.BLANKET * torn) * wy + swirl * (.03 + .35 * num(-vy / max(u, 15), 0, .3));
-    m[2] += .06 * swirl - k * 1.2 * wz;
+    m[2] += .06 * swirl - k * 1.2 * wz + qs * SPAN * (A.SNAP ?? 0) * beta * num(-vy / max(V, 1), -.6, .6) * back;   // SNAP: the more a wing lifts, the more a sideslip rolls it. Pull, kick the rudder, and it snaps round
+    const spin = (A.GYRO ?? 0) * n * 2 * PI; m[0] += spin * wy; m[1] -= spin * wx;      // the propeller is a gyroscope: this is what tumbles an aerobatic airplane
   }
 
   const setR = () => {
@@ -200,9 +201,9 @@ let stepFlight, resetFlight;
       v.y += ((R[3] * f[0] + R[4] * f[1] + R[5] * f[2]) / MASS - G) * h;
       v.z += (R[6] * f[0] + R[7] * f[1] + R[8] * f[2]) / MASS * h;
       const wx = w.x, wy = w.y, wz = w.z;
-      w.x = num(wx + (m[0] + (IY - IZ) * wy * wz) / IX * h, -5, 5);
-      w.y = num(wy + (m[1] + (IZ - IX) * wz * wx) / IY * h, -5, 5);
-      w.z = num(wz + (m[2] + (IX - IY) * wx * wy) / IZ * h, -5, 5);
+      w.x = num(wx + (m[0] + (IY - IZ) * wy * wz) / IX * h, -9, 9);
+      w.y = num(wy + (m[1] + (IZ - IX) * wz * wx) / IY * h, -9, 9);
+      w.z = num(wz + (m[2] + (IX - IY) * wx * wy) / IZ * h, -9, 9);
       const a = w.x * h / 2, b = w.y * h / 2, c = w.z * h / 2, { x, y, z, w: s } = q;
       q.x += s * a + y * c - z * b; q.y += s * b + z * a - x * c; q.z += s * c + x * b - y * a; q.w += -x * a - y * b - z * c;
       const l = hypot(q.x, q.y, q.z, q.w); q.x /= l; q.y /= l; q.z /= l; q.w /= l;
@@ -239,16 +240,16 @@ let stepFlight, resetFlight;
     const w = typeof where == 'object' ? where : {
       runway: { pos: { x: -480, y: 0, z: -120 }, hdg: 130 },
       final: { pos: { x: -500 - 2 * NM, y: (2 * NM + 150) * Math.tan(slope), z: -120 }, hdg: 130, ias: PL.now.v.approach + 3, vs: -(PL.now.v.approach + 3) * KT * sin(slope) / FT * 60, flaps: 2 },
-      air: { pos: { x: 0, y: 3000 * FT, z: 0 }, hdg: 130, ias: 95, vs: 0 }
+      air: { pos: { x: 0, y: 3000 * FT, z: 0 }, hdg: 130, ias: PL.now.v.air ?? 95, vs: 0 }
     }[where] || { pos: { x: 0, y: 0, z: 0 }, hdg: 40 };
-    const pos = { x: 0, y: 0, z: 0, ...w.pos }, rho = density(pos.y), V = num(w.ias, 0, 150) * KT / sqrt(rho / 1.225), flaps = w.flaps ?? 0;
+    const pos = { x: 0, y: 0, z: 0, ...w.pos }, rho = density(pos.y), V = num(w.ias, 0, max(150, PL.now.v.vne)) * KT / sqrt(rho / 1.225), flaps = min(w.flaps ?? 0, deg.length - 1);
     const climb = V > 15 ? asin(num((w.vs || 0) * FT / 60 / V, -.5, .5)) : 0, b = V > 15 ? balance(V, climb, deg[flaps], rho) : { a: 0, trim: 0, rpm: 0 };
     const yaw = -((w.hdg ?? 40) - 40) / D2, th = V > 15 ? climb + b.a : REST, [cy, sy, cp, sp] = [cos(yaw / 2), sin(yaw / 2), cos(th / 2), sin(th / 2)];
     const h0 = pos.y; if (V <= 15) pos.y += A.MAIN[2] * sin(REST);
     F.pos = pos; F.q = { x: cy * sp, y: sy * cp, z: -sy * sp, w: cy * cp }; F.omega = { x: 0, y: 0, z: 0 };
     F.vel = { x: -V * cos(climb) * sin(yaw) + (V ? F.wind.x : 0), y: V * sin(climb), z: -V * cos(climb) * cos(yaw) + (V ? F.wind.z : 0) };
     const air = V > 15; if (where == 'runway') b.trim = balance(PL.now.v.climb * KT, .08, 0, rho).trim;   // trimmed for the climb before take-off
-    Object.assign(F, { g: 1, slip: 0, stall: 0, onGround: !air, gear: air ? [0, 0, 0] : LEGS.slice(0, 3).map((l, i) => ((i ? 0 : A.NOSE[4] || 0) - l[1]) / l[5]), crashed: '', warn: '', touchdown: null, airborneT: 0, t: 0 }); tooFast = 0;
+    Object.assign(F, { g: 1, slip: 0, stall: 0, onGround: !air, gear: air ? [0, 0, 0] : LEGS.slice(0, 3).map((l, i) => ((i ? 0 : A.NOSE[4] || 0) - l[1]) / l[5]), crashed: '', warn: '', touchdown: null, airborneT: air ? 10 : 0, t: 0 }); tooFast = 0;
     for (const g of grip) g[0] = g[1] = 0;
     gust.fill(0); Object.assign(land, { x: pos.x, z: pos.z, h: air ? 0 : h0, gx: 0, gz: 0, n: [0, 1, 0], s: air ? 'grass' : where == 'runway' ? 'runway' : 'taxi' });
     setR(); derive(rho);

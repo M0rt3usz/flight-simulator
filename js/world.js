@@ -83,6 +83,7 @@ const World = (() => {
   const shine = (on, wave) => `if(${on}*wet>0.){vec4 r=mirM*vec4(-vViewPosition,1.);vec2 u=r.xy/r.w+(normal-normalize(vNormal)).xy*${wave};float F=.03+.97*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
     vec3 a=gl_FragColor.rgb,b=texture2D(mir,u).rgb;gl_FragColor.rgb=sqrt(mix(a*a,b*b,F*wet*${on}));}
     `;
+  const matte = THREE.ShaderChunk.lights_fragment_maps.replace(/\n\s*radiance \+= [^;]*;/g, ''); console.assert(matte.length < THREE.ShaderChunk.lights_fragment_maps.length, 'three changed its light code');   // the sky's mirror image, which nobody sees in grass
   function dress(mat, code, after = '', last = '') {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { nz: { value: nz }, det: { value: detail }, clock, ...shots, mir: mirror.mir, mirM: mirror.mirM, apron: mirror.apron, lake: mirror.lake });
@@ -98,7 +99,7 @@ const World = (() => {
       `).replace('#include <color_fragment>', `#include <color_fragment>
         float hgt=0.,win=0.,wet=0.,pR=1.,dull=0.,far=length(vViewPosition);vec2 pU=vec2(0.),pN=vec2(0.);{${code}}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor*pR,.04,1.);${after}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${code.includes('pN=') ? 'normal=tilt(normal,pU,pN);' : ''}normal=bend(normal,hgt);`).replace('#include <lights_fragment_begin>', 'material.specularColor*=1.-dull;\n#include <lights_fragment_begin>').replace('#include <fog_fragment>', last + '#include <fog_fragment>');
+        ${code.includes('pN=') ? 'normal=tilt(normal,pU,pN);' : ''}normal=bend(normal,hgt);`).replace('#include <lights_fragment_begin>', 'material.specularColor*=1.-dull;\n#include <lights_fragment_begin>').replace('#include <lights_fragment_maps>', code.includes('dull=') ? matte : '#include <lights_fragment_maps>').replace('#include <fog_fragment>', last + '#include <fog_fragment>');
     };
     mat.customProgramCacheKey = () => code + after + last; return mat;
   }
@@ -210,13 +211,13 @@ const World = (() => {
     for (const q of woods) for (let i = 0; i < (innerWidth < 800 ? 45 : 95); i++) { const u = r(), v = r(), L = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], [x, z] = L(L(q[0], q[1], u), L(q[3], q[2], u), v); if (waterD(x, z) > 80) add(x, z, 5.5 + r() * 5, ground(x, z) > 150 ? r() > .25 : r() > .8); }
     for (let i = 0; i < 9000; i++) { const a = r() * cells | 0, b = r() * cells | 0, p = jit(a, b), n = r() > .5 ? jit(a + 1, b) : jit(a, b + 1), t = r(), x = lerp(p[0], n[0], t), z = lerp(p[1], n[1], t); if (clear(x, z) && waterD(x, z) > 60 && abs(x) < HALF && abs(z) < HALF) add(x, z, 3 + r() * 4, false); }
     const close = []; for (let i = 0; i < 420; i++) { const a = r() * 6.28, R = 230 + r() * 150, x = cos(a) * R * 1.35, z = sin(a) * R, v = r(); if (abs(z + 120) > 95 && abs(x) < 480 || abs(z + 120) > 240) { const k = 5 + r() * 5; close.push([x, height(x, z) - .1, z, k, k * (.95 + v * .3), k, v * 6, ['#4a6230', '#56703a', '#3f5729', '#64783c'][v * 4 | 0]]); } }
-    const round = new THREE.IcosahedronGeometry(1, 1).translate(0, .85, 0), cone = join([0, 1, 2].map(i => new THREE.ConeGeometry(.66 - i * .15, 1.15, 7, 1, true).translate(0, .75 + i * .66, 0))), leaf = dress(std(0xffffff, 1), `float t=1.-smoothstep(250.,1400.,far);vec3 a=tri(wp*.11,wn),b=tri(wp*.43+.2,wn);float v=a.b*.55+b.b*.45;
+    const round = new THREE.IcosahedronGeometry(1, 1).translate(0, .85, 0), dot = new THREE.IcosahedronGeometry(1, 0); dot.setAttribute('normal', dot.attributes.position.clone()); dot.translate(0, .85, 0); const cone = join([0, 1, 2].map(i => new THREE.ConeGeometry(.66 - i * .15, 1.15, 7, 1, true).translate(0, .75 + i * .66, 0))), leaf = dress(std(0xffffff, 1), `float t=1.-smoothstep(250.,1400.,far);vec3 a=tri(wp*.11,wn),b=tri(wp*.43+.2,wn);float v=a.b*.55+b.b*.45;
       if(length(lp.xz)<.085&&lp.y<.62)diffuseColor.rgb=vec3(.075,.055,.04)*(.6+.9*b.r);else{float rim=abs(dot(normalize(vNormal),normalize(vViewPosition)));if(t>.02&&rim<(v-.36)*1.3*t)discard;
       diffuseColor.rgb*=mix(1.15,.42+1.35*v,.35+.65*t)*mix(.74,1.18,smoothstep(.2,1.7,lp.y));diffuseColor.rgb*=mix(vec3(1.),vec3(1.18,1.05,.72),smoothstep(.45,.65,a.g)*.6);hgt=v*1.1*t;}`);
     // the trees around the airfield are seen from close by, so they get a trunk and a crown of many clumps
     const clump = [[0, 1.12, 0, .62], ...Array.from({ length: innerWidth < 800 ? 5 : 9 }, (_, i) => { const a = i * 2.4, y = .72 + (i % 3) * .34; return [cos(a) * (.52 - abs(y - 1) * .3), y, sin(a) * (.52 - abs(y - 1) * .3), .36 + (i * 7 % 5) * .035]; })];
-    const oak = join([...clump.map(([x, y, z, q]) => new THREE.IcosahedronGeometry(q, 2).translate(x, y, z)), new THREE.CylinderGeometry(.04, .075, .75, 7, 1, true).translate(0, .33, 0)]); for (let i = 0; i < 10; i++) { const l = close.filter(([x, , z]) => Math.floor((Math.atan2(z, x) / PI + 1) * 4.9999) == i); if (l.length) scatter(oak, leaf, l, l[0][0], l[0][2]); }   // by direction, so those behind the eye are skipped
-    for (const [k, c] of chunk) { const [cx, cz] = k.split('_').map(n => n * 2000 - HALF + 1000); [round, cone].forEach((G, i) => { if (c[i].length) detailObjs.push({ o: scatter(G, leaf, c[i], cx, cz), x: cx, z: cz, d: 6200 }); }); }
+    const oak = join([...clump.map(([x, y, z, q]) => new THREE.IcosahedronGeometry(q, 1).translate(x, y, z)), new THREE.CylinderGeometry(.04, .075, .75, 7, 1, true).translate(0, .33, 0)]); for (let i = 0; i < 10; i++) { const l = close.filter(([x, , z]) => Math.floor((Math.atan2(z, x) / PI + 1) * 4.9999) == i); if (l.length) scatter(oak, leaf, l, l[0][0], l[0][2]); }   // by direction, so those behind the eye are skipped
+    for (const [k, c] of chunk) { const [cx, cz] = k.split('_').map(n => n * 2000 - HALF + 1000); [round, cone].forEach((G, i) => { if (c[i].length) detailObjs.push({ o: scatter(G, leaf, c[i], cx, cz), x: cx, z: cz, d: 6200, far: !i && dot, near: G }); }); }
   }
 
   // ---- wind turbines, windsock
@@ -283,7 +284,7 @@ const World = (() => {
     const w = typeof F != 'undefined' ? F.wind : { x: 0, z: 0 }, s = hypot(w.x, w.z); sock.rotation.set((1 - clamp(s / 7)) * 1.25, s > .2 ? Math.atan2(w.x, w.z) + sin(cam.x + since * 3) * .02 : .6, 0, 'YXZ');
     lawn(cam);
     const a = Math.atan2(cam.y - .8, hypot(cam.x - PX0, cam.z + 141)) / RD, ap = cam.x < PX0 && abs(cam.z + 120) < (PX0 - cam.x) * .4 + 20, col = papi.geometry.attributes.color; papi.visible = ap; if (ap) { papiA.forEach((t, i) => col.setXYZ(i, ...(a > t ? cW : cR))); col.needsUpdate = true; }
-    if ((since += dt) > .5) { since = 0; for (const d of detailObjs) d.o.visible = hypot(cam.x - d.x, cam.z - d.z, cam.y) < d.d; }
+    if ((since += dt) > .5) { since = 0; for (const d of detailObjs) { const m = hypot(cam.x - d.x, cam.z - d.z, cam.y); d.o.visible = m < d.d; if (d.far) d.o.geometry = m > 2600 ? d.far : d.near; } }
   }
   const setNight = n => { for (const o of night0) o.visible = n; cl.uniforms.night.value = +n; };
   const places = [...towns.map(t => ({ name: t.name, x: t.x, z: t.z, kind: 'town' })), { ...lake, kind: 'lake' }, { name: 'Turbines', x: 9700, z: -1450, kind: 'mark' }];

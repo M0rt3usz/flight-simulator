@@ -12,11 +12,11 @@ const CONTROLS = [
   { id: 'throttle', grp: 'Engine', name: 'Throttle', type: 'rng', min: 0, max: 1, step: .05, init: 0, fmt: v => pct(v) + ' open', info: 'Push in for power. Static full-throttle RPM is about 2,300.' },
   { id: 'mixture', grp: 'Engine', name: 'Mixture', type: 'rng', min: 0, max: 1, step: .1, init: 0, tog: 1, fmt: v => v > .97 ? 'Full rich' : v < .03 ? 'Idle cut-off' : pct(v), info: 'Red vernier knob. In is rich, fully out shuts the engine down.' },
   { id: 'carb', grp: 'Engine', name: 'Carburettor heat', type: 'rng', min: 0, max: 1, step: .25, init: 0, tog: 1, fmt: v => v > .97 ? 'Hot' : v < .03 ? 'Cold' : pct(v) + ' hot', info: 'Pull for heated, unfiltered air. RPM drops slightly.' },
-  { id: 'propRpm', only: 'an2', grp: 'Engine', name: 'Propeller lever', type: 'rng', min: 0, max: 1, step: .1, init: 1, fmt: v => (1500 + 700 * v).toFixed(0) + ' RPM', info: 'Blue. Sets the engine speed the governor holds by turning the four blades: fully forward for take-off and landing, about 1,800 for cruise.' },
+  { id: 'propRpm', only: 'an2 e300', grp: 'Engine', name: 'Propeller lever', type: 'rng', min: 0, max: 1, step: .1, init: 1, fmt: v => { const [a, b] = spec().rpm.governor || [1500, 2200]; return (a + (b - a) * v).toFixed(0) + ' RPM'; }, info: 'Blue. Sets the engine speed the governor holds by turning the four blades: fully forward for take-off and landing, about 1,800 for cruise.' },
   { id: 'gills', only: 'an2', grp: 'Engine', name: 'Cowl flaps', type: 'rng', min: 0, max: 1, step: .25, init: 1, fmt: v => v < .03 ? 'Closed' : pct(v) + ' open', info: 'The ring of flaps behind the cowling lets the cooling air out. Open on the ground and in the climb, nearly closed in cruise.' },
   { id: 'oilCool', only: 'an2', grp: 'Engine', name: 'Oil cooler flap', type: 'rng', min: 0, max: 1, step: .25, init: .5, fmt: v => v < .03 ? 'Closed' : pct(v) + ' open', info: 'Flap at the back of the oil cooler under the nose.' },
   { id: 'choke', only: 'at3', grp: 'Engine', name: 'Choke', type: 'rng', min: 0, max: 1, step: .25, init: 0, tog: 1, fmt: v => v < .03 ? 'Off' : pct(v), info: 'Pull for a cold start with the throttle closed. Push it back in once the engine runs smoothly, or it costs power.' },
-  { id: 'pump', only: 'at3', grp: 'Engine', name: 'Electric fuel pump', type: 'sw', init: 0, info: 'Backs up the engine pump. On for start, take-off and landing.' },
+  { id: 'pump', only: 'at3 e300', grp: 'Engine', name: 'Electric fuel pump', type: 'sw', init: 0, info: 'Backs up the engine pump. On for start, take-off and landing.' },
   { id: 'primer', grp: 'Engine', name: 'Primer', type: 'push', info: 'Each click is one stroke of raw fuel into the cylinders. A cold engine needs 1 to 3.' },
   { id: 'ign', grp: 'Engine', name: 'Ignition switch', type: 'sel', vals: IGN, init: 0, info: 'Key switch. Click past BOTH for START; it springs back by itself. Right-click goes back one position.' },
   { id: 'fuelValve', grp: 'Engine', name: 'Fuel shutoff valve', type: 'sw', vals: ['Off', 'On'], init: 1, info: 'Red handle on the floor. The 152 has no tank selector: both tanks feed together.' },
@@ -50,6 +50,7 @@ const CONTROLS = [
   { id: 'obs1', grp: 'Instruments', name: 'NAV 1 course selector', type: 'rng', min: 0, max: 360, step: 5, wrap: 1, init: 360, fmt: deg3, info: 'Turns the VOR course card. Tune NAV 1 to 108.00, a VOR test signal, and it centres on 360° FROM. Tune a real VOR and the needle shows your course line, full scale at 10°.' },
   { id: 'adfCard', grp: 'Instruments', name: 'ADF card', type: 'rng', min: 0, max: 360, step: 5, wrap: 1, init: 0, fmt: deg3, info: 'Turns the azimuth card by hand.' },
   { id: 'altStatic', grp: 'Instruments', name: 'Alternate static source', type: 'sw', vals: ['Closed', 'Open'], init: 0, info: 'Pull for cabin static pressure if the outside port is blocked. Altimeter reads slightly high.' },
+  { id: 'gReset', only: 'e300', grp: 'Instruments', name: 'G-meter reset', type: 'push', info: 'Puts the two pointers that remember the highest and lowest g back to where the airplane is now.' },
   // --- radios
   { id: 'spk', grp: 'Radios', name: 'Speaker / phone', type: 'sel', vals: ['Speaker', 'Off', 'Phone'], init: 1, info: 'Audio panel output switch.' },
   { id: 'xmit', grp: 'Radios', name: 'Transmitter selector', type: 'sel', vals: ['COM 1', 'COM 2'], init: 0, info: 'Which radio the microphone uses.' },
@@ -89,7 +90,7 @@ const CONTROLS = [
   { id: 'cabDoor', only: 'an2', grp: 'Cabin', name: 'Cockpit door', type: 'sw', vals: ['Closed', 'Open'], init: 1, info: 'Between the cockpit and the passenger cabin.' },
   { id: 'jump', only: 'an2', grp: 'Cabin', name: 'Folding seat', type: 'sw', vals: ['Folded', 'Down'], init: 0, info: 'The third seat in the doorway. On the flight round the world it was the mechanic’s.' },
   { id: 'table', only: 'an2', grp: 'Cabin', name: 'Cabin table', type: 'sw', vals: ['Folded', 'Set up'], init: 1, info: 'Folds down against the cabin wall.' },
-  { id: 'canopy', only: 'at3', grp: 'Cabin', name: 'Canopy', type: 'rng', min: 0, max: 1, step: .5, init: 0, tog: 1, fmt: v => v < .03 ? 'Closed and latched' : v > .97 ? 'Open' : 'Part open', info: 'One piece with the windshield. Hinged at the front, held up by two gas struts.' },
+  { id: 'canopy', only: 'at3 e300', grp: 'Cabin', name: 'Canopy', type: 'rng', min: 0, max: 1, step: .5, init: 0, tog: 1, fmt: v => v < .03 ? 'Closed and latched' : v > .97 ? 'Open' : 'Part open', info: 'One piece with the windshield. Hinged at the front, held up by two gas struts.' },
   // --- exterior
   { id: 'cowl', grp: 'Exterior', where: 'out', name: 'Upper cowl', type: 'sw', vals: ['Fitted', 'Removed'], init: 0, info: 'Lifts off to show the Lycoming O-235.' },
   { id: 'oilDoor', grp: 'Exterior', where: 'out', name: 'Oil access door', type: 'sw', vals: ['Closed', 'Open'], init: 0, info: 'For checking the dipstick on the walk-around. Minimum 4 quarts.' },
@@ -121,7 +122,19 @@ const AN2 = {
   heat: { info: 'Warm air from the heater on the exhaust pipe.' }, seatL: {}, seatR: {}, jump: {}, cabDoor: {}, table: {}, doorL: { name: 'Passenger door', info: 'Opens inward, inside the cargo door.' }, cargo: {}, winL: { name: 'Left sliding window', info: 'Slides back.' }, winR: { name: 'Right sliding window', info: 'Slides back.' },
   cowl: { name: 'Engine cowling', vals: ['Closed', 'Open'], info: 'Side panels hinge up to show the nine-cylinder ASz-62IR.' }, oilDoor: { name: 'Oil tank door', info: 'On top of the nose. The tank holds 120 litres; the engine likes about 60 for a flight like this.' }, capL: { info: '600 litres a side in three tanks. 100LL or B-91/115.' }, capR: { info: '600 litres a side in three tanks. 100LL or B-91/115.' }, pitotCover: {}, chocks: { info: 'At the left main wheel.' }, prop: { info: 'Pulls the blades through by hand, with the engine off: done before every first start, to clear oil out of the bottom cylinders. AW-2, four blades, 3.6 m.' },
 };
-const OWN = { at3: AT3, an2: AN2 }, has = (c, id = spec().id) => c.only ? c.only == id : id == 'c152' || c.id in OWN[id];
+// And for the Extra: the standard cockpit of the handbook, with the five switches of its parts list. The pilot sits in the back.
+const E300 = {
+  throttle: { name: 'Throttle lever', info: 'On the left wall. Forward for power: 300 hp at 2,700 RPM, about 29 inches of manifold pressure on the ground.' }, propRpm: { name: 'Propeller knob', info: 'Blue vernier. Sets the engine speed the governor holds by turning the three blades: fully in for take-off and aerobatics, 2,400 RPM in cruise.' }, mixture: { info: 'Red vernier knob. In is rich, fully out shuts the engine down.' },
+  pump: { name: 'Boost pump', info: 'Electric fuel pump. With the mixture rich it squirts fuel into the cylinders for a cold start. On for take-off and landing too.' }, ign: { info: 'Key switch for two magnetos. Click past BOTH for START; it springs back by itself. Right-click goes back one position.' },
+  fuelValve: { name: 'Fuel selector', vals: ['Off', 'Acro and centre', 'Wing tanks'], info: 'On the right. The 45 litres in the acro and centre tank feed the engine upside down too. The wing tanks are empty here, as they must be for aerobatics.' },
+  batt: { name: 'Master switch', info: 'Connects the 12 V battery and the alternator to the bus.' }, nav: {}, strobe: {}, land: { info: 'Lamp in the left wing’s leading edge.' },
+  roll: { name: 'Control stick, roll', info: 'Drag the stick sideways for ailerons, up and down for elevator. Click to centre. Full stick rolls it more than once a second.' }, pitch: { name: 'Control stick, pitch', info: 'Moves the elevator, 25° up and down.' }, rudder: { info: 'Moves the rudder and steers the tail wheel. Drag sideways, click to centre.' }, trim: { name: 'Pitch trim lever', info: 'On the right wall. Moves the tab on the right elevator.' },
+  pbrk: { info: 'Holds the brakes so it stays put while you walk round. The real parts list has none: there it is chocks.' }, baro: {}, gReset: {}, vol1: { name: 'COM power and volume' }, cmhz1: { name: 'COM MHz' }, ckhz1: { name: 'COM kHz' },
+  ...Object.fromEntries(['cbAlt', 'cbInst', 'cbLand', 'cbNav', 'cbStrb', 'cbR1'].map(k => [k, {}])), cbStrb: { name: 'Breaker, STROBE', info: 'Protects: strobe lights. Click to pull or reset.' }, cbR1: { name: 'Breaker, COM', info: 'Protects: the radio. Click to pull or reset.' }, cbInst: { name: 'Breaker, INSTR', info: 'Protects: the electric gauges and panel lights. Click to pull or reset.' },
+  ventL: { name: 'Left air vent', info: 'Eyeball vent beside the rear seat. Turn it for fresh air.' }, ventR: { name: 'Right air vent', info: 'Eyeball vent beside the rear seat. Turn it for fresh air.' }, winL: { name: 'Clear-view window', info: 'Small window in the canopy. From outside you reach in through it to unlock the canopy.' }, canopy: { info: 'One piece over both seats. It swings open to the right, held by a strap. Keep it locked while taxiing.' },
+  cowl: { info: 'Lifts off to show the six-cylinder Lycoming AEIO-540.' }, oilDoor: { info: 'For checking the dipstick on the walk-around. At least 12 quarts for aerobatics.' }, capL: { info: '60 litres in the wing, 100LL. Empty for aerobatics.' }, capR: { info: '60 litres in the wing, 100LL. Empty for aerobatics.' }, pitotCover: {}, chocks: {}, prop: { info: 'Pulls the blades through by hand, with the engine off. MT-Propeller, three wooden composite blades, 2 m across.' },
+};
+const OWN = { at3: AT3, an2: AN2, e300: E300 }, has = (c, id = spec().id) => c.only ? c.only.split(' ').includes(id) : id == 'c152' || c.id in OWN[id];
 for (const c of CONTROLS) { c.c152 = { name: c.name, info: c.info, vals: c.vals }; for (const id in OWN) c[id] = { ...c.c152, ...OWN[id][c.id] }; }
 const CTL = Object.fromEntries(CONTROLS.map(c => [c.id, c]));
 
@@ -139,6 +152,7 @@ function setPlane(id) {
 }
 function resetSystems() {
   for (const c of CONTROLS) if (!/^(seat|visor)/.test(c.id)) { S[c.id] = c.init ?? 0; c.until = 0; }
+  if (spec().id == 'e300') S.alt = 1;                             // one switch for battery and alternator
   if (spec().id == 'at3') S.mixture = 1;                          // the Rotax's carburettors set their own mixture
   const [fuelL, fuelR] = spec().fuel;
   Object.assign(S, { rpm: 0, running: false, crank: 0, pulled: 0, primed: 0, bowl: 1, oilP: 0, oilT: 15, fuelL, fuelR, suction: 0, gyro: 0, amps: 0, alternator: false, flapPos: 0, power: 0, boost: 760, cylT: 15, dgDrift: 0, dgWas: 0, dgHdg: HEADING, note: '', brake: 0, ias: 0 });
@@ -187,14 +201,16 @@ function clickCtl(id, dir) {
   nudge(id, dir);
 }
 
+// what the engine can draw on: both tanks together, or in the Extra the one that is selected
+const fuelIn = () => spec().id == 'e300' ? S.fuelValve == 2 ? S.fuelR : S.fuelL : S.fuelL + S.fuelR;
 function whyNoStart() {
   const { id } = spec(), at3 = id == 'at3';
   if (!S.batt) return `Nothing happens: the battery switch${id != 'c152' ? '' : ', BAT,'} is off.`;
-  if (S.bowl <= 0 || S.fuelL + S.fuelR <= .1) return `Cranks but will not fire: no fuel. Check the ${{ at3: 'red valve on the pedestal', an2: 'tank selector on the pedestal' }[id] || 'shutoff valve on the floor'}.`;
+  if (S.bowl <= 0 || fuelIn() <= .1) return `Cranks but will not fire: no fuel. Check the ${{ at3: 'red valve on the pedestal', an2: 'tank selector on the pedestal', e300: 'fuel selector on the right: the acro and centre tank has the fuel' }[id] || 'shutoff valve on the floor'}.`;
   if (at3) return S.oilT > 25 ? '' : S.choke < .5 ? 'Cranks but will not fire: the engine is cold. Pull the choke.' : S.throttle > .2 ? 'Cranks but will not fire: the choke only works with the throttle closed.' : '';
   if (S.mixture < .5) return 'Cranks but will not fire: push the mixture to full rich.';
   if (S.throttle > .6) return 'Cranks but will not fire: throttle is too far open. Try about 15%.';
-  if (S.primed < .9 && S.oilT < 25) return 'Cranks but will not fire: the engine is cold. Give it 1 to 3 strokes of primer.';
+  if (S.primed < .9 && S.oilT < 25) return 'Cranks but will not fire: the engine is cold. ' + (id == 'e300' ? 'Switch the boost pump on for a few seconds with the mixture rich.' : 'Give it 1 to 3 strokes of primer.');
   return '';
 }
 
@@ -204,9 +220,10 @@ function step(dt) {
   for (const c of CONTROLS) if (c.until && S.t > c.until) { S[c.id] = 0; c.until = 0; }
   const ease = (k, to, rate) => { S[k] += (to - S[k]) * (1 - Math.exp(-dt * rate)); };
 
-  const fuel = S.fuelL + S.fuelR > .1 && S.fuelValve;
+  const fuel = fuelIn() > .1 && S.fuelValve;
   S.bowl = Math.min(1, Math.max(0, S.bowl + (fuel ? dt : -dt * S.rpm / gear / 8000)));
   S.primed = Math.max(0, S.primed - dt * .01);
+  if (id == 'e300' && S.pump && S.batt && fuel && S.mixture > .5) S.primed = Math.min(4, S.primed + dt * .5);   // the pump sprays through the injectors
 
   const cranking = S.ign == 4 && !S.running;
   if (S.ign == 4) {
@@ -231,16 +248,16 @@ function step(dt) {
     if (id == 'at3') target += (S.choke * 500 - S.choke * S.throttle * 1100) * (S.oilT > 40 ? .4 : 1);   // choke lifts a cold idle and costs some power on an open throttle
     if (S.mixture < .5) target *= 1 - (.5 - S.mixture) * .9;
     if (R.governor) target = Math.min(target, R.governor[0] + (R.governor[1] - R.governor[0]) * S.propRpm);
-    const burn = dt / 3600 * (R.burn[0] + R.burn[1] * (R.governor ? S.power : Math.pow(S.rpm / R.burn[2], 2))) * (.75 + .25 * S.mixture), left = Math.max(0, 1 - burn / (S.fuelL + S.fuelR || 1));
-    S.fuelL *= left;
-    S.fuelR *= left;
+    const burn = dt / 3600 * (R.burn[0] + R.burn[1] * (R.governor ? S.power : Math.pow(S.rpm / R.burn[2], 2))) * (.75 + .25 * S.mixture), left = Math.max(0, 1 - burn / (fuelIn() || 1));
+    if (id != 'e300' || S.fuelValve != 2) S.fuelL *= left;
+    if (id != 'e300' || S.fuelValve == 2) S.fuelR *= left;
     S.hobbs += dt / 3600;
   }
   ease('rpm', target, S.running ? 2.6 : cranking ? 5 : 1.5);
   if (S.rpm < 1) S.rpm = 0;
   if (R.governor) {   // behind a governed propeller it is the boost that tells the power, in mm of mercury; at rest it shows the outside air
     S.power = S.running ? Math.pow(S.throttle, .75) * Math.min(1, S.rpm / R.governor[1]) * (S.ign == 3 ? 1 : .94) * (1 - .06 * S.carb) * Math.min(1, .4 + S.mixture * 1.2) : 0;
-    ease('boost', S.running ? 330 + 720 * Math.pow(S.throttle, .75) : 760, 4);
+    ease('boost', S.running ? R.boost[0] + R.boost[1] * Math.pow(S.throttle, .75) : 760, 4);
     ease('cylT', S.running ? 120 + 110 * S.power + 50 * (1 - S.gills) - .3 * Math.min(120, ias) : 15, S.running ? 1 / 60 : 1 / 400);
   }
 
@@ -298,5 +315,8 @@ const CHECKLIST = {
   an2: [
     ['Cabin doors closed', 'cargo', () => !S.doorL && !S.cargo], same('pbrk'), ['Pull the propeller through', 'prop', () => S.pulled > 1 || S.running || S.oilT > 25], ['Fuel tank selector on', 'fuelValve', () => S.fuelValve], ['Mixture rich', 'mixture', () => S.mixture > .95], ['Propeller lever forward', 'propRpm', () => S.propRpm > .95], ['Cowl flaps open', 'gills', () => S.gills > .95],
     same('primer'), ['Throttle open about 15%', 'throttle', () => S.running || (S.throttle >= .08 && S.throttle <= .35)], ['Battery on', 'batt', () => S.batt], same('bcn'), ['Magnetos 1+2, then START', 'ign', () => S.running], ['Generator on', 'alt', () => S.alt], ['Oil pressure up', 'gOil', () => S.oilP >= 25], same('vol1'), same('xpdr'), same('dgSet')],
+  e300: [
+    ['Canopy closed and locked', 'canopy', () => S.canopy < .03], same('pbrk'), ['Fuel selector to acro and centre', 'fuelValve', () => S.fuelValve == 1], ['Propeller knob fully in', 'propRpm', () => S.propRpm > .95], same('mixture'), same('throttle'),
+    ['Master on', 'batt', () => S.batt], ['Boost pump on to prime', 'pump', () => S.primed >= .9 || S.oilT > 25 || S.running], same('ign'), ['Oil pressure in the green', 'gOil', () => S.oilP >= 25], ['Strobes on', 'strobe', () => S.strobe], ['COM radio on', 'vol1', () => S.vol1 > .05]],
 };
 if (typeof module != 'undefined') module.exports = { S, CONTROLS, CTL, CHECKLIST, has, setPlane, resetSystems, step, setCtl, nudge, clickCtl, fmtCtl };

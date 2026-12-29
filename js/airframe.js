@@ -426,6 +426,11 @@ for (const s of [-1, 1]) {
 air.add(mesh(ring(.022, .005, 20), M.steel, 0, cBot(5.22) - .016, 5.22, 0, PI / 2));
 
 // ---- landing gear
+// wheel fairing: a point on a teardrop, blunt nose, thickest a third back, small flat end
+const spatPt = (l, w, h) => {
+  const k = u => u < .36 ? sqrt(max(0, 1 - pow((.36 - u) / .36, 2.3))) : 1 - .84 * pow((u - .36) / .64, 1.75), n = 2.5;
+  return (u, a, o = 1) => { const C = cos(a), N = sin(a), e = k(u) * o; return [w / 2 * e * sign(C) * pow(abs(C), 2 / n), h / 2 * e * sign(N) * pow(abs(N), 2 / n) + .018 * u * u, l * u]; };
+};
 const wheels = [];
 function wheel(R, w) {
   const h = w / 2, t = lathe([[R * .52, -h * .72], [R * .72, -h * .98], [R * .86, -h], [R * .96, -h * .8], [R, -h * .5], [R, -h * .34], [R * .975, -h * .32], [R * .975, -h * .26], [R, -h * .24], [R, h * .24], [R * .975, h * .26], [R * .975, h * .32], [R, h * .34], [R, h * .5], [R * .96, h * .8], [R * .86, h], [R * .72, h * .98], [R * .52, h * .72]], 56).rotateZ(-PI / 2);

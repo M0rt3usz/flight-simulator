@@ -243,6 +243,18 @@ const dialAdf = (id, x, y, RG) => {
 };
 dialAdf('gAdf', C4, R2, RG);
 // small gauges, left column
+// one needle over an even scale from lo to hi, a0 and a1 being the angles of its ends
+const dialNeedle = (id, name, info, x, y, r, a0, a1, lo, hi, step, big, arcs, title, unit, val, div = 1) => {
+  const A = v => lerp(a0, a1, (v - lo) / (hi - lo));
+  const g = gauge(id, name, info, x, y, r, c => {
+    dark(c); for (const [p, q, col] of arcs) p == q ? line(c, A(p), .78, 1, 10, col) : arc(c, A(p), A(q), .93, 18, col);
+    for (let v = lo; v <= hi + 1e-6; v += step) line(c, A(v), .82, .97, 4);
+    for (let v = lo; v <= hi + 1e-6; v += big) { line(c, A(v), .74, .97, 8); text(c, v / div, ...pol(A(v), .56), 46); }
+    const round = a1 - a0 > 300; text(c, title, 0, round ? -66 : 86, 26); text(c, unit, 0, round ? 62 : 118, 22);   // numbers all the way round leave room only near the middle
+  });
+  const n = g.needle(.84, .035); g.hub(); let q = null;
+  live.push(dt => { const v = clamp(val(), lo - (hi - lo) * .03, hi * 1.03); q = q == null ? v : q + (v - q) * min(1, dt * 6); n(A(q)); }); return g;
+};
 const quad = (id, name, info, y, title, unit, marks, arcs, val, x = -.425, r = .0225) => {
   const g = gauge(id, name, info, x, y, r, c => {
     dark(c); arcs.forEach(([a, b, col]) => arc(c, lerp(-62, 62, a), lerp(-62, 62, b), .86, 26, col));
@@ -285,11 +297,11 @@ quad('gAmp', 'Ammeter', 'Battery current. Right of centre is charging, left is d
 // ---- radio stack
 const RX = .075, RW = .158, LED = '#ff8a2a';
 let screens = [];
-function unit(y, h, draw, on) {
-  const g = at(group(), RX, y, .003); P.add(g); g.add(mesh(rbox(RW, h - .002, .012, .0025), std(0x1d1f21, .6), 0, 0, 0));
-  for (const s of [-1, 1]) g.add(screw(s * (RW / 2 - .005), 0, .0065, .002));
-  const t = canvas(1024, Math.round(1024 * h / RW), (c, W, H) => { c.clearRect(0, 0, W, H); const k = W / RW; draw(c, x => W / 2 + x * k, yy => H / 2 - yy * k, k); });
-  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, ...GLOW, blendDst: THREE.OneMinusSrcAlphaFactor }); const pl = mesh(new THREE.PlaneGeometry(RW, h), m, 0, 0, .0063); pl.castShadow = false; g.add(pl);
+function unit(y, h, draw, on, x = RX, w = RW) {
+  const g = at(group(), x, y, .003); P.add(g); g.add(mesh(rbox(w, h - .002, .012, .0025), std(0x1d1f21, .6), 0, 0, 0));
+  for (const s of [-1, 1]) g.add(screw(s * (w / 2 - .005), 0, .0065, .002));
+  const t = canvas(1024, Math.round(1024 * h / w), (c, W, H) => { c.clearRect(0, 0, W, H); const k = W / w; draw(c, x => W / 2 + x * k, yy => H / 2 - yy * k, k); });
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, ...GLOW, blendDst: THREE.OneMinusSrcAlphaFactor }); const pl = mesh(new THREE.PlaneGeometry(w, h), m, 0, 0, .0063); pl.castShadow = false; g.add(pl);
   screens.push({ t, m, on }); return g;
 }
 const rt = (c, s, x, y, size = 24, col = INK) => text(c, s, x, y, size, col);

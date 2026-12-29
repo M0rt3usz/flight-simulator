@@ -81,20 +81,22 @@ const Fx = (() => {
   }
   function cut() { was = null; }                                      // the next picture has nothing to do with the last one
   function full(m, to) { renderer.setRenderTarget(to); quad.material = m; renderer.autoClear = false; renderer.render(qs, qc); }
-  function layer(n, near, far, clear) { cam.layers.set(n); cam.near = near; cam.far = far; cam.updateProjectionMatrix(); renderer.autoClear = clear; renderer.render(scene, cam); }
+  const close = () => C.in && !Walk.on || cam.position.distanceTo(tmpV.set(...ship.centre)) * Math.tan(cam.fov * RD / 2) < 2.9, tmpV = V(0, 0, 0);   // near enough to make out a knob: 8 m, or farther through a longer lens
+  function layer(n, near, far, clear) { cam.layers.set(n); if (n && close()) cam.layers.enable(4); cam.near = near; cam.far = far; cam.updateProjectionMatrix(); renderer.autoClear = clear; renderer.render(scene, cam); }
 
   const eye = new THREE.Matrix4(), M = new THREE.Matrix4();
   function draw(inside, dt) {
     if (!A) return;                                                   // a hidden page has no size yet
     Light.shadows(); Mirror.draw(inside);
     const near = inside ? .4 : clamp(cam.position.length() * .05, .06, .5);
-    renderer.setRenderTarget(A); layer(0, near, 4e4, true); lens(aoM.uniforms.pw.value);
     // Where was this point of the world one frame ago? From the seat only the airplane's own movement counts, so looking around keeps the view clear.
-    const now = inside ? 'in' : Free.on ? 'free' : camMode; eye.copy(cam.matrixWorldInverse); if (now != mode || C.anim || wasP && wasP.distanceTo(P0) > 12) cut(); mode = now;
+    const now = inside ? 'in' : Free.on ? 'free' : camMode; if (now != mode || C.anim || wasP && wasP.distanceTo(P0) > 12) cut(); mode = now;
+    // Standing still there is nothing to smear, so from outside world and airplane go straight into one picture
     const go = fx.blur && was && dt > 0 && FlightUI.mode == 'fly' && !FlightUI.paused && !Walk.on; blurM.uniforms.k.value = go ? min(2, .02 / dt) : 0;   // a shutter open for 1/50 s at any frame rate
+    const one = !go && !inside; aoM.uniforms.wdep.value = outM.uniforms.wdep.value = (one ? B : A).depthTexture; renderer.setRenderTarget(one ? B : A); layer(0, near, 4e4, true); lens(aoM.uniforms.pw.value); eye.copy(cam.matrixWorldInverse);
     if (go) M.copy(cam.projectionMatrix).multiply(inside ? eye : was.eye).multiply(was.land).multiply(tmpM.copy(eye).multiply(land.matrixWorld).invert()).multiply(cam.projectionMatrixInverse), blurM.uniforms.M.value.copy(M);
     was ||= { eye: new THREE.Matrix4(), land: new THREE.Matrix4() }; was.eye.copy(eye); was.land.copy(land.matrixWorld); (wasP ||= V(0, 0, 0)).copy(P0);
-    blurM.uniforms.solid.value = +!inside; full(blurM, B);
+    blurM.uniforms.solid.value = +!inside; if (!one) full(blurM, B);
     if (inside) { renderer.clearDepth(); layer(1, .03, 80, false); } else layer(1, near, 4e4, false);
     lens(aoM.uniforms.pj.value); lightAir(); full(aoM, O); outM.uniforms.pj.value.copy(aoM.uniforms.pj.value); outM.uniforms.pw.value.copy(aoM.uniforms.pw.value);
     outM.uniforms.glow.value = fx.rich ? .9 : 0; if (fx.rich) { D.forEach((t, i) => { downM.uniforms.first.value = +!i; pass(downM, i ? D[i - 1] : B, t); }); for (let i = D.length - 1; i > 0; i--) pass(upM, D[i], D[i - 1]); }

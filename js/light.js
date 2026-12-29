@@ -23,9 +23,9 @@ const SUN = V(-.60, .56, -.57).normalize();   // where the sun stands over the r
 		#endif`);
   // a lamp that is off costs nothing
   C.lights_fragment_begin = C.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if(directLight.visible)RE_Direct( directLight,');
-  // lamps with a short reach hang in the cabin: they stop at its walls and ceiling, or they would shine through onto the wing. A reach of 4 to 5 m means the An-2's larger cabin. The airplane never moves in the scene, so the box stays put
+  // lamps with a short reach hang in the cabin: they stop at its walls and ceiling, or they would shine through onto the wing. A reach of 4 to 5 m means the An-2's larger cabin, one just over 3 m the Extra's tall canopy. The airplane never moves in the scene, so the box stays put
   const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );'; console.assert(C.lights_fragment_begin.includes(lamp), 'three changed its light code');
-  C.lights_fragment_begin = C.lights_fragment_begin.replace(lamp, lamp + 'if(pointLight.distance<5.){vec3 p=(geometryPosition-viewMatrix[3].xyz)*mat3(viewMatrix);bool big=pointLight.distance>=4.;if(abs(p.x)>(big?.94:.6)||p.y>(big?3.56+max(0.,1.45-p.z):1.955))directLight.color=vec3(0.);}');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(lamp, 'directLight.visible=false;if(pointLight.color!=vec3(0.)){' + lamp + 'if(pointLight.distance<5.){vec3 p=(geometryPosition-viewMatrix[3].xyz)*mat3(viewMatrix);bool big=pointLight.distance>=4.;if(abs(p.x)>(big?.94:.6)||p.y>(big?3.56+max(0.,1.45-p.z):pointLight.distance>3.?2.2:1.955))directLight.color=vec3(0.);}}');
 }
 const Light = (() => {
   const RES = innerWidth < 800 ? 2048 : 4096, SOFT = .0047 * 1.5;   // half the sun's width in the sky, a little exaggerated

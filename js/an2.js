@@ -104,7 +104,10 @@ function buildAn2() {
     const n = V(...sec(z, ang(z, y + .05))).sub(V(...sec(z, ang(z, y - .05)))).cross(V(half(z + .05, y) - half(z - .05, y), 0, .1)).normalize(); if (n.x < 0) n.negate();
     const g = at(group(mesh(new THREE.CircleGeometry(WR + .004, 40), pane, 0, 0, -.006), mesh(ring(WR + .006, .009, 40), M.rubber, 0, 0, .001), mesh(ring(WR + .012, .014, 40), M.ivory, 0, 0, -.036), mesh(new THREE.CylinderGeometry(WR + .003, WR + .003, .034, 40, 1, true).rotateX(H), std(0xe9e4d2, .5, 0, { side: THREE.BackSide }), 0, 0, -.018)), s * half(z, y), y, z); g.quaternion.setFromUnitVectors(V(0, 0, 1), V(s * n.x, n.y, n.z)); return g;
   }
-  for (const [g, s] of cowls) bind('cowl', g, v => { g.turn(s * -1.25 * v); });
+  for (const [g, s] of cowls) {   // out and up, like a gull's wings, each held by a stay from the front ring
+    const mir = p => V(s * p[0], p[1], p[2]), foot = mir(sec(C0 + .03, -.30, .05)), pin = mir(sec(C0 + .12, -.10, .03)).sub(g.position), stay = mesh(cyl(.007, 1, 10), M.steel), tip = V(0, 0, 0); stay.userData.dyn = true; air.add(stay);
+    bind('cowl', g, v => { g.turn(s * 1.3 * v); tip.copy(pin).applyQuaternion(g.quaternion).add(g.position); stay.position.copy(foot).lerp(tip, .5); stay.scale.y = foot.distanceTo(tip); stay.quaternion.setFromUnitVectors(V(0, 1, 0), tip.clone().sub(foot).normalize()); });
+  }
   // front lip and the inside of the cowling
   air.add(mesh(lathe([[.665, -1.17], [.650, -1.192], [.615, -1.203], [.575, -1.195], [.548, -1.17], [.540, -1.13], [.56, -1.02]], 72).rotateX(H), black, 0, WY, 0));
   air.add(mesh(new THREE.CircleGeometry(.80, 48), dark2, 0, WY, -.24), mesh(surf((u, v) => { const z = lerp(G1, -.24, u), a = v * 2 * PI, r = lerp(.80, .66, u); return [r * cos(a), WY + r * sin(a), z]; }, 2, 48), dark2));

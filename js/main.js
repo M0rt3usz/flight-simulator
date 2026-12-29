@@ -58,7 +58,7 @@ let camMode = 'chase', follow = 0; const TOWER = V(62, 17, -82);
 function moveWorld(dt) {
   Q.copy(F.q); QI.copy(Q).invert(); P0.copy(F.pos); land.quaternion.copy(QI); land.position.copy(P0).negate().applyQuaternion(QI); sky.quaternion.copy(QI);
   Light.aim();
-  const d0 = (40 - F.hdg) * RD - follow, d = Math.atan2(sin(d0), cos(d0)); follow += dt ? d * (1 - Math.exp(-dt * 2.5)) : d;
+  const d0 = (40 - F.hdg) * RD - follow, d = Math.atan2(sin(d0), cos(d0)); if (1 - 2 * (F.q.x ** 2 + F.q.z ** 2) > .25 || !dt) follow += dt ? d * (1 - Math.exp(-dt * 2.5)) : d;   // near vertical or upside down the heading flips over: stay where you are
 }
 function place() {
   let fov = C.fov;
@@ -221,7 +221,7 @@ for (const n of ['pointermove', 'pointerdown']) addEventListener(n, awake); awak
 addEventListener('keydown', e => { if (e.target.tagName == 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return; const v = Object.keys(VIEWS)[+e.key - 1]; if (v) go(v); });
 
 // ---- airplane choice
-let shown = {}; const BUILD = { at3: buildAT3, an2: buildAn2 };
+let shown = {}; const BUILD = { at3: buildAT3, an2: buildAn2, e300: buildE300 };
 function use(id) {
   if (ship?.id == id) return;
   hover(null); lights.clear(); if (ship) { scene.remove(ship.air); showYokes(true); } setPlane(id);
@@ -229,6 +229,8 @@ function use(id) {
   if (!ship.pickIn) {
     // the cockpit view draws the world and the airplane in two depth ranges: layer 0 = world, layer 1 = airplane, lights in both
     bake(air); air.traverse(o => { o.isLight ? o.layers.enableAll() : o.userData.shade || o.layers.set(1); });
+    // hundreds of knobs, switches and needles: a layer of their own, so that Fx can leave them out where they would be a few pixels
+    const b = new THREE.Sphere(); for (const id in parts) if (CTL[id].where != 'out') for (const p of parts[id].objs) p.traverse(o => { if (!o.isMesh || o.userData.shade) return; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); if (b.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).radius < .06) o.layers.set(4); });
     let n = 0; air.traverse(o => { n += !!o.isPointLight; }); console.assert(n <= 9, 'more lamps than the shaders are made for'); for (; n < 9; n++) { const l = new THREE.PointLight(0, 0); l.layers.enableAll(); air.add(l); }   // every airplane has as many, or all shaders would have to be made again for each
     const ids = Object.keys(parts), out = id => CTL[id].where == 'out' || parts[id].out;
     ship.pickIn = [...new Set(ids.filter(id => CTL[id].where != 'out').flatMap(id => parts[id].objs))]; ship.pickOut = ids.filter(out).flatMap(id => parts[id].out || parts[id].objs);
@@ -257,11 +259,14 @@ function start(where, { engine } = {}) {
 }
 
 // ---- frame loop
-let tl = performance.now(), slow = 0, shWas = 0, lag = 0;
-// two seconds of slow pictures, under about 28 a second: first the rich light goes, then they get a step less sharp each time. Longer gaps are a page in the background
+let tl = performance.now(), slow = 0, shWas = 0, lag = 0, pace = 0, last = 0, sharp = 0, was = 0;
+// two seconds of slow pictures, under about 33 a second: first the rich light goes, then they get a step less sharp each time. A step that brings nothing (a 30 Hz screen, a slow processor) is taken back, and that is the end of it. Longer gaps are a page in the background
 function keepUp(gap) {
-  if (gap > .5) return; lag = max(0, lag + (gap > .036 ? gap : -2 * gap)); const r = renderer.getPixelRatio();
-  if (lag > 2 && Fx.rich) lag = Fx.rich = 0; else if (lag > 2 && r > .6) { lag = 0; renderer.setPixelRatio(max(.6, r * .8)); Fx.size(); }
+  if (gap > .5 || last < 0) return; pace = lerp(pace || gap, gap, .05); lag = max(0, lag + (gap > .030 ? gap : -2 * gap)); if (lag < 2) return;
+  const r = renderer.getPixelRatio(), set = k => { renderer.setPixelRatio(k); Fx.size(); }; lag = 0;
+  if (Fx.rich) { Fx.rich = false; sharp = r; }
+  else if (last && pace > last * .93) { set(was); Fx.rich = was == sharp; last = -1; }
+  else if (r > .6) { last = pace; was = r; set(max(.6, r * .8)); }
 }
 function pose(dt) {
   let moved = false;

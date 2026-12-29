@@ -27,10 +27,8 @@ function at3Wing({ BLUE, YEL, white, blue, gloss, half, uv, sec, top, H }) {
   // at the root the leading edge curves back into the body
   const rootAt = t => { const x = lerp(.40, .72, t), d = .15 * (1 - sqrt(1 - ((.72 - x) / .32) ** 2)), k = (.74 * CH - d) / .74 / CH, q = wingAt(x); return { p: [x, q.p[1], LE + d], ch: CH * k, t: .15 / k, m: .02 / k }; };
   const wmat = gloss({ map: wingTex }), WO = { uvf: (x, y, z) => [x / 3.9, 1 - (z - LE + .05) / 1.35] }, flaps = [], ail = {}, wing = {}, WIN = [3.08, 3.38], TR = 1.16, MZ = .97;
-  // wheel fairing: blunt nose, thickest a third back, tapering to a small flat end
   function spat(l, w, h) {
-    const k = u => u < .36 ? sqrt(max(0, 1 - pow((.36 - u) / .36, 2.3))) : 1 - .84 * pow((u - .36) / .64, 1.75), n = 2.5;
-    const pt = (u, a, o = 1) => { const C = cos(a), N = sin(a), e = k(u) * o; return [w / 2 * e * Math.sign(C) * pow(abs(C), 2 / n), h / 2 * e * Math.sign(N) * pow(abs(N), 2 / n) + .018 * u * u, l * u]; };
+    const pt = spatPt(l, w, h);   // js/airframe.js
     const sweep = side => mesh(surf((u, v) => { const t = lerp(.16, .97, u), a = -.55 + .75 * t + lerp(-.10, .10, v) * sin(PI * min(1, u * 1.15)); return pt(t, side > 0 ? a : PI - a, 1.012); }, 40, 3), blue2);
     return group(mesh(surf((u, v) => pt(u * u * (3 - 2 * u) * .35 + u * .65, v * 2 * PI), 56, 48), white2), mesh(surf((u, v) => { const p = pt(1, v * 2 * PI); return [p[0] * u, .018 + (p[1] - .018) * u, l]; }, 2, 32), white2), sweep(1), sweep(-1));
   }

@@ -10,9 +10,9 @@ Airplane origin: firewall station, on the ground plane under the parked airplane
 main.js keeps the airplane at the scene origin and moves the world: world group `land` gets the inverse airplane pose.
 
 ## planes.js and switching airplanes
-`PLANES.c152`, `PLANES.at3`, `PLANES.an2` = everything that differs in flight and systems; `Plane.now` = the one being flown. Change it only with
+`PLANES.c152`, `PLANES.at3`, `PLANES.an2`, `PLANES.e300` = everything that differs in flight and systems; `Plane.now` = the one being flown. Change it only with
 `setPlane(id)` (systems.js): it swaps control names and `vals`, and resets `S`. `has(c)` = the current airplane has control c.
-`CHECKLIST` is `{ c152: [...], at3: [...], an2: [...] }`. S.rpm is engine speed; the propeller turns S.rpm / Plane.now.gear.
+`CHECKLIST` is `{ c152: [...], at3: [...], an2: [...], e300: [...] }`. S.rpm is engine speed; the propeller turns S.rpm / Plane.now.gear.
 
 ## Controls (existing global `S`, js/systems.js; always write through `setCtl(id, v)`)
 S.pitch -1..1 (+ = yoke back, nose up), S.roll -1..1 (+ = right), S.rudder -1..1 (+ = right), S.throttle 0..1, S.mixture, S.carb,

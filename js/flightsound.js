@@ -65,7 +65,7 @@ const FlightSound = (() => {
     const run = live && !dead, tas = clamp(num(f.tas), 0, 200), gs = clamp(Math.abs(num(f.gs)), 0, 120);
 
     const open = clamp(.6 * (num(S.winL) + num(S.winR)) + .8 * (num(S.doorL) + num(S.doorR)) + num(S.canopy), 0, 1);
-    const dirty = 1 + .6 * num(S.flapPos) / Plane.now.flaps[3] + .8 * clamp(Math.abs(num(f.beta)) / 15, 0, 1) + (inside ? 1.2 * open : 0);
+    const dirty = 1 + .6 * num(S.flapPos) / 40 + .8 * clamp(Math.abs(num(f.beta)) / 15, 0, 1) + (inside ? 1.2 * open : 0);
     const roar = .3 * (tas / 100) ** 2 * dirty; // levels off instead of clipping in a dive
     set(n.wind.gain, run ? 1.9 * roar / (1 + roar) : 0, .12);
     set(n.air.frequency, 220 + tas * 4, .12); set(n.muffle.frequency, inside ? 450 + 2600 * open : 5000, .12);

@@ -1,7 +1,7 @@
 // Walking and bumping into things. Run: node test/walk.test.js
 const assert = require('assert'), Walk = require('../js/walk.js'), fs = require('fs');
 const list = f => eval(fs.readFileSync(__dirname + '/../js/' + f, 'utf8').match(/^\s*solid: (\[\[.*\]\]),$/m)[1]);   // the real boxes, so they cannot drift apart
-const planes = { c152: list('cockpit.js'), at3: list('at3.js'), an2: list('an2.js') }, hangar = { x: 30, z: 60, hx: 13, hz: 10, ry: .9 };
+const planes = { c152: list('cockpit.js'), at3: list('at3.js'), an2: list('an2.js'), e300: list('e300.js') }, hangar = { x: 30, z: 60, hx: 13, hz: 10, ry: .9 };
 const gap = (p, b) => { const c = Math.cos(b.ry), s = Math.sin(b.ry), dx = p.x - b.x, dz = p.z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - b.hx), Math.max(0, Math.abs(dx * s + dz * c) - b.hz)); };
 const free = (p, all, what) => { for (const b of all) assert(gap(p, b) > .27, `${what} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`); };
 
