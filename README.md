@@ -34,7 +34,7 @@ Choose **Get out and walk** under the camera icon when stopped: W A S D to walk,
 
 ## Aerobatics
 
-Choose the Extra 300L and **Practise aerobatics**: it goes through the figures one by one and waits until each is done. With the keys, hold the down arrow for a loop and left or right for a roll; let go upside down and it stays upside down. An arrow and a rudder key together make a snap roll or a spin. Stop a spin with the opposite rudder key.
+Choose the Extra 300L and **Practise aerobatics**: it goes through the figures one by one and waits until each is done. With the keys, hold the down arrow for a loop and left or right for a roll; let go upside down and it stays upside down. An arrow and a rudder key together make a snap roll or a spin. Stop a spin with the opposite rudder key. The strip at the bottom shows the g; the G-meter on the panel also keeps the highest and lowest, until its red button is pressed.
 
 ## Tests
 

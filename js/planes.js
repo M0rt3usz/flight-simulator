@@ -58,7 +58,7 @@ const PLANES = {
     rpm: { idle: 700, full: 3000, unload: 13, burn: [1.5, 22], alternator: 900, crank: 160, governor: [1600, 2700], boost: [250, 490] },
     aero: {
       EMPTY: 765, AREA: 10.7, SPAN: 8, CHORD: 1.4, IX: 1150, IY: 1600, IZ: 560, CG: [0, 1.2, .76],
-      WING_X: 1.75, WING_Y: -.15, WING_Z: -.08, SLOPE: 4.6, CL0: 0, STALL: .335, NEG: .335, SOFT: .03, DIHEDRAL: 0, INDUCED: .068, BODY: .021, CM0: 0, SIDE: .8,   // a symmetric wing without dihedral flies the same either way up
+      WING_X: 1.75, WING_Y: -.15, WING_Z: -.08, SLOPE: 4.6, CL0: 0, STALL: .385, NEG: .385, SOFT: .02, DIHEDRAL: 0, INDUCED: .068, BODY: .021, CM0: 0, SIDE: .8,   // a symmetric wing without dihedral flies the same either way up
       FLAP_CL: 0, FLAP_CD: [0, 0], FLAP_CM: 0, FLAP_STALL: 0, POST: .8, BLANKET: .2, AFT: .6, YAWD: 4, SNAP: .6, TWIST: .155,
       TAIL_S: 2.56, TAIL_Z: 3.65, TAIL_Y: .34, TAIL_A: 3.7, ELEV: [.32, .32], TRIM: .1, TAIL_SET: 0, FEEL: 9000, FIN_S: 1.6, FIN_Z: 4.1, FIN_Y: .6, FIN_A: 2.6, RUD: .3,
       PROP_D: 2, POWER: 224000, RATED: 1.225, RIG: .5, GYRO: 1.1, PROP_AT: [.11, -1.93],

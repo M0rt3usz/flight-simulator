@@ -25,7 +25,7 @@ S.ias (knots, copied from F by main each frame; systems.js uses it so the prop w
       pos:{x,y,z}, vel:{x,y,z} (world m/s), q:{x,y,z,w} (body to world), omega:{x,y,z} (body rad/s),
       ias, tas, gs (knots), altFt (true altitude, ft), aglFt (wheels above terrain), vs (ft/min), pitch, bank, hdg (degrees; bank + = right),
       alpha, beta (degrees), g (load factor), turnRate (deg/s, + = right), slip (-1..1, ball position, + = ball to the right),
-      stall (0..1, warning horn from about .3; 1 = fully stalled), onGround (bool), surface ('runway'|'taxi'|'grass'|'water'),
+      stall (0..1, warning horn from about .3, in the Extra .7; 1 = fully stalled), onGround (bool), surface ('runway'|'taxi'|'grass'|'water'),
       gear:[nose,left,right] compression 0..1, crashed ('' or a short plain-English reason),
       wind:{x,y,z} world m/s, turbulence 0..1,
       touchdown: null or { fpm, ias, bank, pitch, x, z, surface, t } for the latest landing contact after being airborne >3 s,

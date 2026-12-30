@@ -44,7 +44,7 @@ const FlightUI = (() => {
       ['Roll upright, then knife-edge: bank 90° and hold the rudder key on the upper side, A or D, to keep the nose up. Five seconds.', () => still(abs(roof()) < .3 && abs(F.pitch) < 40, 5)],
       ['Snap roll. Level at about 100 kt, hold the down arrow and D together, and let go when you are nearly round.', () => fig.stall && abs(fig.z) > 5],
       ['Hammerhead. With 150 kt or more, pull until you point straight up, then let go. When the speed falls to 40 kt, hold A until the nose points straight down.', () => (fig.s = F.pitch > 70 && F.ias < 60 ? 1 : fig.s) && F.pitch < -60],
-      ['Spin. Climb above 3,000 ft and close the throttle (S). Hold the nose up until it stalls, then hold the down arrow and D for three turns.', () => F.stall > .9 && abs(fig.spin) > 18],
+      ['Spin. Climb above 3,000 ft and close the throttle (S). Hold the nose up until about 60 kt, then hold the down arrow and D for three turns.', () => F.stall > .9 && abs(fig.spin) > 18],
       ['To stop it, let go of the down arrow and hold A until the turning stops. Then pull out gently.', () => F.stall < .3 && abs(F.omega.y) < .3 && F.pitch > -10],
       ['That is the set. Fly them again in any order, or press R to start over.', () => false]] },
   };
@@ -57,7 +57,7 @@ const FlightUI = (() => {
 
   function init(a) {
     api = a; const stage = $('stage'); $('flyBtn').onclick = menu;
-    stage.append(el('div', 'hud', [['ias', 'kt'], ['alt', 'ft'], ['hd', ''], ['vs', 'ft/min'], ['pw', 'power', 1], ['fl', 'flaps', 1], ['tr', 'trim', 1]].map(([k, t, x]) => `<div${x ? ' hidden' : ''}><b data-k="${k}"></b>${t == 'ft/min' ? '<span class="u">ft/min</span>' : t}</div>`).join('')),
+    stage.append(el('div', 'hud', [['ias', 'kt'], ['alt', 'ft'], ['hd', ''], ['vs', 'ft/min'], ['g', 'g', 1], ['pw', 'power', 1], ['fl', 'flaps', 1], ['tr', 'trim', 1]].map(([k, t, x]) => `<div${x ? ' hidden' : ''}><b data-k="${k}"></b>${t == 'ft/min' ? '<span class="u">ft/min</span>' : t}</div>`).join('')),
       el('div', 'stallWarn', 'Stall: lower the nose', { role: 'alert' }), el('section', 'coach', '<p aria-live="polite"></p><button data-a="show">Show me</button><button data-a="ahead">Look ahead</button>', { 'aria-label': 'Flying instructor' }), el('canvas', 'map', '', { role: 'img', 'aria-label': 'Map, north up' }));
     $('map').width = $('map').height = 400; stage.append(el('div', 'aim', 'Point here to steer', { 'aria-hidden': 'true' }));
     addEventListener('pointermove', point); document.addEventListener('mouseleave', letGo);
@@ -155,8 +155,9 @@ const FlightUI = (() => {
     const acro = Plane.now.aerobatic && F.airborneT > 8;                                         // once clear of the runway an aerobatic airplane goes where it is told, all the way round
     const soft = clamp(1.25 - F.ias / 150, .5, 1), goal = { pitch: p * soft * (p < 0 ? .7 : .8), roll: r * soft * .85, rudder: y * (F.onGround ? 1 : .6) };
     held = p && !direct ? held + dt : 0; if (!direct) goal.pitch *= clamp((S.throttle < .15 ? .72 : .42) + max(0, held - 1.2) * .2, 0, 1);   // a key has no half way, so a short press is a light pull
-    if (acro) {   // keys: a firm pull that stops short of the stall, unless a rudder key is down too, which is how it snaps and spins. With the stick let go it keeps pointing where it points, also straight up and upside down
-      if (r) rolled = rolling ? rolled + dt : 0; rolling = !!r; const x = steering() && !p ? aim.y * .7 : p * (direct || y ? 1 : min(.62, .42 + held * .25));
+    if (acro) {   // keys and mouse: a firm pull that stops short of the stall, unless a rudder key is down too, which is how it snaps and spins. With the stick let go it keeps pointing where it points, also straight up and upside down
+      if (r) rolled = rolling ? rolled + dt : 0; rolling = !!r; let x = steering() && !p ? aim.y * .7 : p * (direct || y ? 1 : min(.62, .42 + held * .25));
+      if (!direct && !y && x * F.alpha > 0) x *= clamp((.95 - F.stall) * 3);
       aimed = x || F.stall > .6 || byHand ? 0 : clamp(aimed - F.omega.x * dt * 3.5, -.6, .6);
       Object.assign(goal, { pitch: x || (byHand ? 0 : aimed - F.omega.x * .5), roll: direct ? r : r * min(1, .4 + rolled * 1.5), rudder: y });
     } else if (p > 0 && !direct && F.aglFt < 1000) goal.pitch *= clamp((16 - F.pitch) / 6);   // near the ground a held key stops at a climbing nose instead of pulling into a stall
@@ -193,12 +194,13 @@ const FlightUI = (() => {
 
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   function readout() {
-    const v = { ias: '' + Math.round(F.ias), alt: (Math.round(F.altFt / 10) * 10 + 0).toLocaleString('en-US'), hd: String(Math.round(F.hdg) % 360 || 360).padStart(3, '0') + '°', vs: (F.vs > 40 ? '+' : '') + Math.round(F.vs / 20) * 20, pw: Math.round(S.throttle * 100) + '%', fl: Math.round(S.flapPos) + '°', tr: abs(S.trim) < .02 ? '0' : abs(Math.round(S.trim * 100)) + (S.trim > 0 ? ' up' : ' dn') };
+    const v = { ias: '' + Math.round(F.ias), alt: (Math.round(F.altFt / 10) * 10 + 0).toLocaleString('en-US'), hd: String(Math.round(F.hdg) % 360 || 360).padStart(3, '0') + '°', vs: (F.vs > 40 ? '+' : '') + Math.round(F.vs / 20) * 20, g: F.g.toFixed(1).replace(/^-0.0$/, '0.0'), pw: Math.round(S.throttle * 100) + '%', fl: Math.round(S.flapPos) + '°', tr: abs(S.trim) < .02 ? '0' : abs(Math.round(S.trim * 100)) + (S.trim > 0 ? ' up' : ' dn') };
     for (const b of $('hud').querySelectorAll('b')) {
       const k = b.dataset.k, box = b.parentNode, now = performance.now(); if (/pw|fl|tr/.test(k)) { if (b.textContent && b.textContent != v[k]) box.until = now + 2500; box.hidden = !(box.until > now); }   // power, flaps and trim show only while they change
-      text(b, v[k]);
+      if (k == 'g') box.hidden = !Plane.now.aerobatic; text(b, v[k]);
     }
-    const w = F.stall > .5 && !F.onGround ? Plane.now.aerobatic ? 'Stall' : 'Stall: lower the nose' : F.warn; $('stallWarn').hidden = !w; if (w) text($('stallWarn'), w); const th = $('thr'); if (th) { th.firstChild.style.bottom = 3 + S.throttle * 94 + 'px'; th.setAttribute('aria-valuenow', Math.round(S.throttle * 100)); }
+    // others are warned early, so they can lower the nose in time; an aerobatic airplane flies close to the stall all day, so there it means the wing has let go
+    const w = F.stall > (Plane.now.aerobatic ? .9 : .5) && !F.onGround ? Plane.now.aerobatic ? 'Stall' : 'Stall: lower the nose' : F.warn; $('stallWarn').hidden = !w; if (w) text($('stallWarn'), w); const th = $('thr'); if (th) { th.firstChild.style.bottom = 3 + S.throttle * 94 + 'px'; th.setAttribute('aria-valuenow', Math.round(S.throttle * 100)); }
   }
   function coach() {
     const st = FLIGHTS[flight].steps; while (stepNo < st.length && st[stepNo][1]()) { stepNo++; newFig(); }

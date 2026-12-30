@@ -70,7 +70,7 @@ const FlightSound = (() => {
     set(n.wind.gain, run ? 1.9 * roar / (1 + roar) : 0, .12);
     set(n.air.frequency, 220 + tas * 4, .12); set(n.muffle.frequency, inside ? 450 + 2600 * open : 5000, .12);
 
-    const warn = clamp((num(f.stall) - .3) / .7, 0, 1), flow = f.onGround ? clamp((num(f.ias) - 25) / 10, 0, 1) : 1;
+    const early = Plane.now.aerobatic ? .7 : .3, warn = clamp((num(f.stall) - early) / (1 - early), 0, 1), flow = f.onGround ? clamp((num(f.ias) - 25) / 10, 0, 1) : 1;
     set(n.horn.gain, run && warn ? (.1 + .22 * warn) * flow * (inside ? 1 : .4) : 0, .04);
     n.reeds.forEach((o, i) => set(o.frequency, (500 + 190 * warn) * (1 + i * .006), .08));
 
